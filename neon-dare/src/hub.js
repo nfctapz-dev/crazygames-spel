@@ -44,7 +44,7 @@
       const d = ND.save.data;
       const logo = ND.text(this, ND.W / 2, 70, 'NEON DARE', 72, C.pink);
       this.tweens.add({ targets: logo, scale: 1.03, yoyo: true, repeat: -1, duration: 1400, ease: 'Sine.inOut' });
-      ND.text(this, ND.W / 2, 122, 'BET ON YOURSELF  ·  SURVIVE  ·  MULTIPLY', 18, C.cyan, { body: true });
+      ND.text(this, ND.W / 2, 122, 'BET ON YOURSELF  \u00b7  SURVIVE  \u00b7  MULTIPLY', 18, C.cyan, { body: true });
       this.wallet = wallet(this, ND.W - 150, 52);
       this.cards = [];
       const cols = 3, cw = 360, ch = 200, gx = 30, gy = 26;
@@ -58,7 +58,7 @@
       this.soundBtn = ND.button(this, 80, by, 120, 50, '', C.cyan, () => { d.sound = !d.sound; ND.save.persist(); ND.applyVolume(); this.syncToggles(); }, { size: 16 });
       this.musicBtn = ND.button(this, 215, by, 120, 50, '', C.cyan, () => { d.music = !d.music; ND.save.persist(); ND.applyVolume(); this.syncToggles(); }, { size: 16 });
       this.syncToggles();
-      ND.text(this, ND.W - 30, by, 'Runs ' + d.runs + '   ·   Best win ' + ND.fmt(d.biggestWin), 20, C.dim, { ox: 1, body: true, glow: false, textColor: 0xa9a3d9 });
+      ND.text(this, ND.W - 30, by, 'Runs ' + d.runs + '   \u00b7   Best win ' + ND.fmt(d.biggestWin), 20, C.dim, { ox: 1, body: true, glow: false, textColor: 0xa9a3d9 });
       // daily bonus / refill
       const now = Date.now();
       if (now - d.lastDaily > 20 * 3600 * 1000) {
@@ -91,17 +91,20 @@
     card(G, x, y, w, h) {
       const m = G.meta, d = ND.save.data, c = this.add.container(x, y);
       const unlocked = this.isUnlocked(G);
-      c.add(this.add.image(0, 0, ND.panelTex(this, w, h, m.color, { fill: 0.1, radius: 16 })));
+      c.add(this.add.image(0, 0, ND.panelTex(this, w, h, m.color, { solid: 0x0b0826, radius: 16 })));
       const icon = this.add.container(-w / 2 + 80, -8); G.drawIcon(this, icon); c.add(icon);
-      c.add(ND.text(this, -w / 2 + 160, -h / 2 + 42, m.name.toUpperCase(), 21, m.color, { ox: 0 }));
-      c.add(ND.text(this, -w / 2 + 160, -h / 2 + 80, m.tagline, 18, m.color, { ox: 0, oy: 0, body: true, glow: false, textColor: 0xc9c3f5, wrap: 180 }));
+      if (!unlocked) icon.setAlpha(0.35);
+      c.add(ND.text(this, -w / 2 + 160, -h / 2 + 42, m.name.toUpperCase(), m.name.length > 12 ? 17 : 20, m.color, { ox: 0 }).setAlpha(unlocked ? 1 : 0.6));
       const best = d.best[m.id];
-      if (unlocked) c.add(ND.text(this, -w / 2 + 160, h / 2 - 32, best ? 'BEST ' + ND.fmtMult(best) : 'NOT PLAYED', 16, best >= 1 ? C.green : C.dim, { ox: 0 }));
-      else {
-        c.add(this.add.rectangle(0, 0, w, h, 0x05031a, 0.55));
-        c.add(ND.text(this, 0, -14, 'LOCKED', 30, C.dim));
-        c.add(this.add.image(-40, 30, 'nd-coin'));
-        c.add(ND.text(this, 10, 31, ND.fmt(m.price), 24, C.yellow));
+      if (unlocked) {
+        c.add(ND.text(this, -w / 2 + 160, -h / 2 + 80, m.tagline, 18, m.color, { ox: 0, oy: 0, body: true, glow: false, textColor: 0xc9c3f5, wrap: 180 }));
+        c.add(ND.text(this, -w / 2 + 160, h / 2 - 32, best ? 'BEST ' + ND.fmtMult(best) : 'NOT PLAYED', 16, best >= 1 ? C.green : C.dim, { ox: 0 }));
+      } else {
+        const can = d.coins >= m.price;
+        c.add(ND.text(this, -w / 2 + 160, -2, 'LOCKED', 22, C.dim, { ox: 0 }));
+        c.add(this.add.image(-w / 2 + 176, 44, 'nd-coin'));
+        c.add(ND.text(this, -w / 2 + 200, 45, ND.fmt(m.price), 22, C.yellow, { ox: 0 }));
+        if (can) c.add(ND.text(this, w / 2 - 20, h / 2 - 22, 'TAP TO UNLOCK', 13, C.green, { ox: 1 }));
       }
       const hit = this.add.rectangle(0, 0, w, h, 0, 0.001).setInteractive({ useHandCursor: true });
       c.add(hit);
@@ -158,7 +161,7 @@
       if (!canPlay) { playBtn.setEnabled(false); payLine.setText('You need at least ' + MIN_STAKE + ' coins. Grab the free coins below.'); }
       const sync = () => {
         chips.forEach((b) => { b.bg.setTexture(ND.panelTex(this, 116, 60, C.yellow, { fill: b.value === sel ? 0.5 : 0.08, radius: 12 })); });
-        if (canPlay) payLine.setText('Reach ' + ND.fmtMult(m.tiers[2][1]) + ' and win ' + ND.fmt(sel * m.tiers[2][1]) + '   ·   die early and lose part of it');
+        if (canPlay) payLine.setText('Reach ' + ND.fmtMult(m.tiers[2][1]) + ' and win ' + ND.fmt(sel * m.tiers[2][1]) + '   \u00b7   die early and lose part of it');
       };
       sync();
       ui.setAlpha(0); this.tweens.add({ targets: ui, alpha: 1, duration: 150 });
@@ -199,8 +202,8 @@
       const col = r.mult < 1 ? C.red : r.mult < 2 ? C.cyan : r.mult < 5 ? C.yellow : C.pink;
       const big = ND.text(this, ND.W / 2, 215, ND.fmtMult(0), 120, col);
       const valueStr = m.kind === 'time' ? r.value.toFixed(1) + ' seconds' : Math.floor(r.value) + ' ' + m.unit;
-      ND.text(this, ND.W / 2, 300, valueStr + (newBest ? '   ·   NEW BEST!' : ''), 24, newBest ? C.yellow : C.dim, { body: true });
-      const line = r.house ? 'Free run: 50 × ' + ND.fmtMult(r.mult) : ND.fmt(r.stake) + ' × ' + ND.fmtMult(r.mult);
+      ND.text(this, ND.W / 2, 300, valueStr + (newBest ? '   \u00b7   NEW BEST!' : ''), 24, newBest ? C.yellow : C.dim, { body: true });
+      const line = r.house ? 'Free run: 50 \u00d7 ' + ND.fmtMult(r.mult) : ND.fmt(r.stake) + ' \u00d7 ' + ND.fmtMult(r.mult);
       ND.text(this, ND.W / 2, 360, line, 26, C.white, { body: true, glow: false, textColor: 0xe9e5ff });
       const netText = ND.text(this, ND.W / 2, 415, '', 44, net >= 0 ? C.green : C.red);
       this.wallet = wallet(this, ND.W - 150, 52);
@@ -208,7 +211,7 @@
       this.tweens.addCounter({ from: 0, to: r.mult, duration: 900, ease: 'Cubic.out', onUpdate: (tw) => big.setText(ND.fmtMult(tw.getValue())),
         onComplete: () => {
           big.setText(ND.fmtMult(r.mult));
-          netText.setText((net >= 0 ? '+' : '−') + ND.fmt(Math.abs(net)) + ' COINS');
+          netText.setText((net >= 0 ? '+' : '\u2212') + ND.fmt(Math.abs(net)) + ' COINS');
           ND.sfx(net > 0 ? 'coinBig' : 'deny'); if (net > 0) ND.burst(this, ND.W / 2, 415, C.yellow, 40, 400);
           this.wallet.refresh();
           this.tweens.add({ targets: big, scale: { from: 1.25, to: 1 }, duration: 300, ease: 'Back.out' });
@@ -225,7 +228,7 @@
       };
       const y = 560;
       if (canAgain) {
-        ND.button(this, ND.W / 2 + 170, y, 320, 76, 'AGAIN · ' + ND.fmt(again), C.green, playAgain, { size: 26, fill: 0.3 });
+        ND.button(this, ND.W / 2 + 170, y, 320, 76, 'AGAIN \u00b7 ' + ND.fmt(again), C.green, playAgain, { size: 26, fill: 0.3 });
         ND.button(this, ND.W / 2 - 170, y, 280, 66, 'MENU', C.cyan, () => ND.fadeTo(this, 'menu'), { size: 24 });
         this.input.keyboard.once('keydown-SPACE', playAgain);
         this.input.keyboard.once('keydown-ENTER', playAgain);

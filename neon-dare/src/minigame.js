@@ -13,7 +13,7 @@
     init(data) {
       this.stake = data.stake || 0; this.house = !!data.house;
       this.value = 0; this.bonus = 0; this.elapsed = 0;
-      this.running = false; this.over = false; this.paused = false; this._leaving = false;
+      this.running = false; this.over = false; this.paused = false; this.halt = false; this._leaving = false;
       this.lastWhole = 0;
     }
     get meta() { return this.constructor.meta; }
@@ -69,7 +69,7 @@
       const v = m.kind === 'time' ? this.value.toFixed(1) + ' s' : Math.floor(this.value) + ' ' + m.unit;
       const nt = ND.nextTier(m.tiers, this.value);
       const nv = nt ? (m.kind === 'time' ? nt[0] + ' s' : nt[0] + ' ' + m.unit) : '';
-      this.subText.setText(v + (nt ? '   ·   ' + ND.fmtMult(nt[1]) + ' at ' + nv : ''));
+      this.subText.setText(v + (nt ? '   \u00b7   ' + ND.fmtMult(nt[1]) + ' at ' + nv : ''));
       const base = this.house ? 50 : this.stake;
       this.payText.setText('Payout ' + ND.fmt(base * mult));
       const whole = Math.floor(mult);
@@ -89,7 +89,7 @@
     update(_t, ms) {
       const dt = ND.dt(ms);
       this.bg.update(this.paused ? 0 : dt);
-      if (!this.running || this.paused) return;
+      if (!this.running || this.paused || this.halt) return;
       this.elapsed += dt;
       if (this.meta.kind === 'time') this.value = this.elapsed + this.bonus;
       this.tick(dt);
@@ -97,7 +97,7 @@
     }
 
     togglePause() {
-      if (this.over || !this.running) return;
+      if (this.over || !this.running || this.halt) return;
       if (this.paused) return this.resume();
       this.paused = true; CG.gameplayStop();
       this.tweens.pauseAll(); this.physicsPause && this.physicsPause(true);
@@ -109,8 +109,8 @@
       o.add(ND.button(this, ND.W / 2, 495, 320, 64, 'END RUN', C.red, () => { this.resume(); this.crash('You ended the run'); }, { size: 22 }));
     }
     resume() {
-      if (!this.paused) return;
-      this.paused = false; this.pauseUi.destroy(); this.tweens.resumeAll(); this.physicsPause && this.physicsPause(false);
+      if (!this.paused || !this.pauseUi) return;
+      this.paused = false; this.pauseUi.destroy(); this.pauseUi = null; this.tweens.resumeAll(); this.physicsPause && this.physicsPause(false);
       CG.gameplayStart();
     }
 

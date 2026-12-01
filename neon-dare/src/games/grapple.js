@@ -8,7 +8,7 @@
     static meta = {
       id: 'grapple', name: 'Grapple Run', color: C.green, kind: 'progress', unit: 'm', price: 0,
       tagline: 'Swing, release, fly. Keep going.',
-      howTo: 'Hold (mouse / touch / Space) to grab a node   ·   release to fly\nLasers and saws are deadly',
+      howTo: 'Hold (mouse / touch / Space) to grab a node   \u00b7   release to fly\nLasers and saws are deadly',
       tiers: [[40, 0.5], [80, 1], [150, 2], [230, 3], [330, 5], [480, 9], [680, 15]],
       bg: { horizon: ND.H * 0.75, speed: 0 },
     };

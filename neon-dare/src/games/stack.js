@@ -9,7 +9,7 @@
     static meta = {
       id: 'stack', name: 'Stack Rush', color: C.pink, kind: 'progress', unit: 'floors', price: 0,
       tagline: 'Drop it perfectly. Build higher.',
-      howTo: 'Tap / Space to drop the slab   ·   3 perfect drops in a row grow it back',
+      howTo: 'Tap / Space to drop the slab   \u00b7   3 perfect drops in a row grow it back',
       tiers: [[6, 0.5], [12, 1], [20, 2], [28, 3], [38, 5], [52, 9], [70, 15]],
       bg: { horizon: ND.H * 0.7, speed: 15 },
     };

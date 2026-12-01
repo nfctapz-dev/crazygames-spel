@@ -8,7 +8,7 @@
     static meta = {
       id: 'orbit', name: 'Orbit Dodge', color: C.cyan, kind: 'time', price: 0,
       tagline: 'Switch orbits. Dodge everything.',
-      howTo: 'Tap / Space / ↑ = orbit out   ·   ↓ or tap the lower half = orbit in\nStars add +2 seconds',
+      howTo: 'Tap / Space / \u2191 = orbit out   \u00b7   \u2193 or tap the lower half = orbit in\nStars add +2 seconds',
       tiers: [[10, 0.5], [20, 1], [35, 2], [50, 3], [70, 5], [100, 8], [140, 13]],
       bg: { horizon: ND.H * 0.95, speed: 25 },
     };
