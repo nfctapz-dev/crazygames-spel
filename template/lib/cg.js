@@ -94,10 +94,9 @@
     },
   };
 
-  // CrazyGames requirement: keys and wheel must not scroll the page.
-  window.addEventListener('keydown', (e) => {
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(e.key)) e.preventDefault();
-  }, { passive: false });
+  // CrazyGames requirement: arrows, space and the wheel must not scroll the page.
+  // Keys are captured by Phaser (see Kit.boot); calling preventDefault here
+  // would make Phaser ignore the key presses.
   window.addEventListener('wheel', (e) => e.preventDefault(), { passive: false });
 
   window.CG = CG;
