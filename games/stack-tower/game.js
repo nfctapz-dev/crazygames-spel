@@ -2,7 +2,7 @@
 // Whatever hangs over the edge is cut off. Perfect drops grow the block back.
 const { W, H } = Kit;
 const KEY = 'stack-tower';
-const BH = 40, BASE_Y = H - 80;
+const BH = 40, BASE_Y = H - 160;
 
 class Play extends Phaser.Scene {
   constructor() { super('play'); }
@@ -29,7 +29,7 @@ class Play extends Phaser.Scene {
     this.cur.x += this.dir * this.speed * dt;
     if (this.cur.x + half > W - 40) { this.cur.x = W - 40 - half; this.dir = -1; }
     if (this.cur.x - half < 40) { this.cur.x = 40 + half; this.dir = 1; }
-    const target = Math.max(0, (this.level - 8) * BH);
+    const target = Math.max(0, (this.level - 5) * BH);
     this.camY += (target - this.camY) * Math.min(1, dt * 5);
     this.cameras.main.scrollY = -this.camY;
   }
