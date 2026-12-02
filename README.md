@@ -2,7 +2,15 @@
 
 15 webbspel för CrazyGames, byggda med Phaser 3 (ingen byggprocess, bara HTML och JavaScript).
 
-## Spelen
+## Lucky Vault (huvudspelet)
+`games/lucky-vault/` är en casinoplattform med virtuella marker (inga riktiga pengar) och åtta spel: Mines, Multiplier (crash), Dice, Hi-Lo, Tower, Peg Drop, Wheel och Limbo. Ren HTML/CSS/JavaScript utan Phaser, grafik och ljud görs i kod. Ersätter Neon Dare.
+
+- Alla spel har 1 % husfördel (99 % RTP). Formlerna står överst i varje fil under `src/games/` och i spelens Rules-ruta.
+- `src/core.js` sköter plånboken: insatsen dras och sparas innan utfallet visas, och en runda kan bara avgöras en gång. Öppna rundor (Mines, Tower, Hi-Lo, Multiplier) sparas och kan återupptas efter omladdning.
+- Testa: `node games/lucky-vault/test/smoke.js` (Playwright) spelar alla spel i tre skärmstorlekar och kontrollerar att saldot stämmer.
+- Paketera: `scripts/package.sh lucky-vault` ger `dist/lucky-vault.zip` (cirka 100 KB).
+
+## Äldre fristående spel
 | Mapp | Spel | Genre |
 |---|---|---|
 | `orbit-dodge` | Orbit Dodge | Arkad, ett-knapps |

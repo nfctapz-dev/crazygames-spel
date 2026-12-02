@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <title>Lucky Vault</title>
+  <script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div id="app">
+    <header id="topbar">
+      <button id="btnHome" class="icon-btn" aria-label="Back to lobby" hidden></button>
+      <div class="logo" id="logo"><span class="logo-mark"></span><span class="logo-a">LUCKY</span><span class="logo-b">VAULT</span></div>
+      <div class="top-right">
+        <div class="balance-pill" id="balancePill">
+          <span class="chip-ico" id="balIco"></span>
+          <span id="balance">0.00</span>
+          <button id="btnRefill" class="refill-btn" aria-label="Free chips"></button>
+        </div>
+        <button id="btnStats" class="icon-btn" aria-label="Stats"></button>
+        <button id="btnSound" class="icon-btn" aria-label="Sound"></button>
+      </div>
+    </header>
+    <main id="view"></main>
+  </div>
+  <canvas id="fx"></canvas>
+  <div id="toasts"></div>
+  <div id="modal" hidden></div>
+  <noscript>Lucky Vault needs JavaScript.</noscript>
+  <script src="lib/cg.js"></script>
+  <script src="src/core.js"></script>
+  <script src="src/games/mines.js"></script>
+  <script src="src/games/crash.js"></script>
+  <script src="src/games/dice.js"></script>
+  <script src="src/games/hilo.js"></script>
+  <script src="src/games/tower.js"></script>
+  <script src="src/games/drop.js"></script>
+  <script src="src/games/wheel.js"></script>
+  <script src="src/games/limbo.js"></script>
+  <script src="src/app.js"></script>
+</body>
+</html>
