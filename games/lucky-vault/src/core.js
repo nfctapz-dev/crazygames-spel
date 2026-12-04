@@ -9,8 +9,8 @@
   const LV = (window.LV = {});
   LV.EDGE = 0.01;              // 1% house edge on every game (99% RTP)
   LV.START = 100000;           // 1,000.00 chips for new players
-  LV.REFILL = 10000;           // free refill: 100.00 chips
-  LV.REFILL_BELOW = 10000;     // refill allowed when balance is under 100.00
+  LV.REFILL = 100000;          // free chips in Classic: 1000.00, any time
+  LV.REFILL_BELOW = 10000;     // the free-chips screen opens by itself under 100.00
   LV.DAILY = 50000;            // daily bonus: 500.00 chips once per calendar day
   LV.ADS_ENABLED = false;      // Full Launch only: optional rewarded ad for extra chips
   LV.AD_BONUS = 50000;         // chips for watching a rewarded ad (500.00)
@@ -177,7 +177,7 @@
   };
   LV.msToNextDay = () => { const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); return t - n; };
   // Rewarded ad (only when ads are enabled and the platform is ready). Resolves true if chips were added.
-  LV.canAdRefill = () => LV.ADS_ENABLED && CG.ready && LV.canRefill();
+  LV.canAdRefill = () => LV.ADS_ENABLED && CG.ready && LV.canRefill() && LV.shownBalance() < LV.REFILL_BELOW;
   LV.adRefill = async function () {
     if (!LV.canAdRefill()) return false;
     const ok = await CG.rewardedAd({ pause: () => { LV.audio.adMuted = true; LV.audio.apply(); }, resume: () => { LV.audio.adMuted = false; LV.audio.apply(); } });
@@ -185,7 +185,7 @@
     sync(); S.balance += LV.AD_BONUS; S.refills++; S.bonus = (S.bonus || 0) + LV.AD_BONUS; save(); LV.emit('balance', { refill: true });
     return true;
   };
-  LV.canRefill = () => LV.mode() === 'classic' && LV.shownBalance() < LV.REFILL_BELOW && !Object.keys(S.active).length;
+  LV.canRefill = () => LV.mode() === 'classic';
   LV.refill = function () {
     sync();
     if (!LV.canRefill()) return false;
@@ -320,6 +320,7 @@
     card: () => noise(0.09, { filter: 'highpass', freq: 2500, vol: 0.3, decay: 3 }),
     launch: () => noise(0.9, { filter: 'lowpass', freq: 500, vol: 0.35, decay: 0.8 }),
     error: () => tone(180, 0.15, { type: 'square', vol: 0.1 }),
+    thunder: () => { noise(0.12, { filter: 'highpass', freq: 2200, vol: 0.45, decay: 3 }); noise(1.3, { freq: 320, vol: 0.75, decay: 1.4, delay: 0.04 }); tone(70, 0.9, { type: 'sawtooth', to: 35, vol: 0.12, delay: 0.03 }); },
   };
 
   // ---------------------------------------------------------------- effects
@@ -471,7 +472,7 @@
       if (msg) {
         field.classList.remove('bad'); void field.offsetWidth; field.classList.add('bad');
         field.querySelector('.field-hint').textContent = msg; LV.sfx.error();
-        if (LV.canRefill()) LV.toast('Out of chips? Tap + next to your balance for a free refill.', 'info', 3200);
+        if (LV.canRefill()) LV.toast('Need chips? Tap + next to your balance for 1,000 free chips.', 'info', 3200);
         else if (/95%/.test(msg)) LV.toast('You can bet at most 95% of your chips on one round.', 'info', 2600);
         return null;
       }

@@ -1,7 +1,10 @@
-// ROULETTE: European single-zero wheel, 37 pockets (0-36), each 1/37.
-// Straight number pays 35 to 1 (36x back), dozens/columns 2 to 1 (3x),
-// red/black, odd/even, 1-18/19-36 pay 1 to 1 (2x). Zero loses all outside bets.
-// Every bet returns 36/37 = 97.30% (house edge 2.70%), the standard casino odds.
+// STORM ROULETTE: European single-zero wheel (37 pockets, each 1/37) with
+// lightning numbers. Before every spin 1 to 5 numbers (equally likely) are struck
+// and get a multiplier of 50, 100, 150, 200, 300 or 500 (weights 96, 54, 24, 16,
+// 7, 3 out of 200, so the average is 103). A straight-number bet pays M to 1 on
+// a struck number and 29 to 1 otherwise. Chance a number is struck: 3/37, so a
+// straight bet returns (30 * 34/37 + 104 * 3/37) / 37 = 36/37 = 97.30%.
+// Dozens, columns and even-money bets pay the usual odds, also 97.30%.
 (function () {
   const { el } = LV;
   const WHEEL = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33, 1, 20, 14, 31, 9, 22, 18, 29, 7, 28, 12, 35, 3, 26];
@@ -14,7 +17,19 @@
     d1: { label: '1st 12', win: (n) => n >= 1 && n <= 12, x: 3 }, d2: { label: '2nd 12', win: (n) => n >= 13 && n <= 24, x: 3 }, d3: { label: '3rd 12', win: (n) => n >= 25, x: 3 },
     c1: { label: '2:1', win: (n) => n > 0 && n % 3 === 1, x: 3 }, c2: { label: '2:1', win: (n) => n > 0 && n % 3 === 2, x: 3 }, c3: { label: '2:1', win: (n) => n > 0 && n % 3 === 0, x: 3 },
   };
-  const spot = (k) => (k[0] === 'n' ? { win: (n) => n === +k.slice(1), x: 36 } : OUT[k]);
+  const STRAIGHT = 30; // 29 to 1 when the number is not struck
+  const MULTS = [50, 100, 150, 200, 300, 500], MW = [96, 54, 24, 16, 7, 3];
+  const spot = (k) => (k[0] === 'n' ? { win: (n) => n === +k.slice(1), x: STRAIGHT, n: +k.slice(1) } : OUT[k]);
+  const ret = (k, n, lucky) => { const s = spot(k); if (!s.win(n)) return 0; return s.n !== undefined && lucky[n] ? lucky[n] + 1 : s.x; };
+  function strike() { // 1-5 distinct numbers, each with a multiplier
+    const k = 1 + LV.randInt(5), pool = Array.from({ length: 37 }, (_, i) => i), out = {};
+    for (let i = 0; i < k; i++) {
+      const n = pool.splice(LV.randInt(pool.length), 1)[0];
+      let w = LV.randInt(200), j = 0; while (w >= MW[j]) w -= MW[j++];
+      out[n] = MULTS[j];
+    }
+    return out;
+  }
   const short = (c) => { const v = c / 100; return v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + 'K' : v >= 10 ? Math.floor(v) + '' : +v.toFixed(2) + ''; };
   const ICON = '<svg viewBox="0 0 96 96"><circle cx="48" cy="48" r="40" fill="#5b3a1d"/><circle cx="48" cy="48" r="34" fill="#121b31"/>' +
     Array.from({ length: 18 }, (_, i) => { const a0 = (i / 18) * Math.PI * 2, a1 = ((i + 1) / 18) * Math.PI * 2; const c = i === 0 ? '#1d9d5c' : i % 2 ? '#e23d55' : '#1b2030';
@@ -22,22 +37,26 @@
     '<circle cx="48" cy="48" r="17" fill="#c8973a"/><circle cx="48" cy="48" r="7" fill="#ffe08a"/><circle cx="70" cy="30" r="5" fill="#fff"/></svg>';
 
   LV.register({
-    id: 'roulette', name: 'Roulette', color: '#e23d55', glow: '#5a0f1e55', cashout: false, table: true, max: '36x',
-    tag: 'European single-zero wheel. Place your chips and spin.',
+    id: 'roulette', name: 'Storm Roulette', color: '#ffc940', glow: '#5a3f0f55', cashout: false, table: true, max: '501x',
+    tag: 'Lightning strikes up to 5 numbers each spin with multipliers up to 500x.',
     icon: ICON,
     rules: () => `
       <h3>How to play</h3>
       <ul><li>Set a <b>chip value</b>, then tap spots on the table to place chips. You can place several chips on several spots.</li>
       <li>Press <b>Spin</b>. The ball lands in one of 37 pockets (0 to 36), each equally likely.</li>
       <li>Every winning spot pays its odds. Losing chips are taken. Your chips stay on the table for the next spin until you clear them.</li></ul>
+      <h3>Lightning numbers</h3>
+      <p>Before the ball drops, lightning strikes <b>1 to 5 random numbers</b> and gives each a multiplier: 50x, 100x, 150x, 200x, 300x or 500x. A chip straight on a struck number that wins pays that multiplier (500 to 1 at the top). Every number has the same chance to be struck, and the strike does not change where the ball lands.</p>
+      <table><tr><th>Multiplier</th><th>Chance when struck</th></tr><tr><td>50x</td><td>48%</td></tr><tr><td>100x</td><td>27%</td></tr><tr><td>150x</td><td>12%</td></tr><tr><td>200x</td><td>8%</td></tr><tr><td>300x</td><td>3.5%</td></tr><tr><td>500x</td><td>1.5%</td></tr></table>
       <h3>Payouts</h3>
       <table><tr><th>Bet</th><th>Covers</th><th>Pays</th><th>Win chance</th></tr>
-      <tr><td>Single number</td><td>1 number</td><td>35 to 1</td><td>2.70%</td></tr>
+      <tr><td>Single number, struck</td><td>1 number</td><td>50 to 1 up to 500 to 1</td><td rowspan="2">2.70%</td></tr>
+      <tr><td>Single number, not struck</td><td>1 number</td><td>29 to 1</td></tr>
       <tr><td>Dozen (1st/2nd/3rd 12)</td><td>12 numbers</td><td>2 to 1</td><td>32.43%</td></tr>
       <tr><td>Column (2:1)</td><td>12 numbers</td><td>2 to 1</td><td>32.43%</td></tr>
       <tr><td>Red / Black, Odd / Even, 1-18 / 19-36</td><td>18 numbers</td><td>1 to 1</td><td>48.65%</td></tr></table>
-      <p>Zero is green. It wins only for a bet on 0 itself, and every outside bet loses on 0.</p>
-      <h3>Return</h3><p>Every bet returns 97.30% on average (house edge 2.70%), the same as a real European roulette wheel. All chips on the table together count toward the 95% bet limit.</p>`,
+      <p>Zero is green. It wins only for a bet on 0 itself, and every outside bet loses on 0. Zero can be struck too.</p>
+      <h3>Return</h3><p>Every bet returns 97.30% on average (house edge 2.70%), the same as a standard European wheel. Single numbers pay less when they are not struck, and that pays for the multipliers. All chips on the table together count toward the 95% bet limit.</p>`,
 
     mount({ root, body }) {
       const bets = new Map(); const stack = []; let spinning = false, lastN = null;
@@ -58,7 +77,7 @@
       const board = el('div', { class: 'rl-board' });
       const hist = el('div', { class: 'rl-hist' });
       const cv = el('canvas', { class: 'rl-wheel' });
-      const overlay = el('div', { class: 'rl-overlay' }, cv, el('div', { class: 'rl-result' }));
+      const overlay = el('div', { class: 'rl-overlay' }, el('div', { class: 'rl-strip' }), cv, el('div', { class: 'rl-result' }));
       body.append(el('div', { class: 'rl' }, hist, board), overlay);
       const cells = {};
       function addCell(k, label, cls) { const c = el('button', { class: 'rl-cell ' + (cls || ''), onclick: () => place(k) }, el('span', { class: 'rl-lab', text: label })); cells[k] = c; board.append(c); }
@@ -95,18 +114,26 @@
       const ro = new ResizeObserver(layout); ro.observe(body); layout();
 
       const total = () => { let t = 0; bets.forEach((v) => (t += v)); return t; };
-      function bestWin() { let best = 0; for (let n = 0; n <= 36; n++) { let p = 0; bets.forEach((v, k) => { const s = spot(k); if (s.win(n)) p += v * s.x; }); best = Math.max(best, p); } return best; }
+      function bestWin() { // assumes the best case: a struck 500x number
+        let best = 0;
+        for (let n = 0; n <= 36; n++) { let p = 0; bets.forEach((v, k) => { p += v * ret(k, n, { [n]: 500 }); }); best = Math.max(best, p); }
+        return best;
+      }
+      let lucky = {};
       function draw() {
         for (const k in cells) {
-          const c = cells[k]; c.querySelector('.rl-chip')?.remove();
+          const c = cells[k]; c.querySelector('.rl-chip')?.remove(); c.querySelector('.rl-mult')?.remove();
           if (bets.has(k)) c.append(el('span', { class: 'rl-chip', text: short(bets.get(k)) }));
-          c.classList.toggle('hit', lastN !== null && spot(k).win(lastN));
+          const s = spot(k), m = s.n !== undefined ? lucky[s.n] : 0;
+          c.classList.toggle('struck', !!m);
+          if (m) c.append(el('span', { class: 'rl-mult', text: m + 'x' }));
+          c.classList.toggle('hit', lastN !== null && s.win(lastN));
         }
         P.set('total', total() ? LV.fmt(total()) : '-'); P.set('win', bets.size ? LV.fmt(bestWin()) : '-');
         if (!spinning) P.setButton('bet', 'Spin', bets.size ? LV.fmt(total()) : 'Place chips on the table', bets.size > 0);
         undoB.disabled = clearB.disabled = dblB.disabled = spinning || !bets.size;
         hist.innerHTML = '';
-        LV.opt('roulette', 'hist', []).slice(0, 14).forEach((n, i) => hist.append(el('span', { class: 'rl-num ' + color(n) + (i === 0 ? ' newest' : ''), text: n })));
+        LV.opt('roulette', 'hist2', []).slice(0, 14).forEach((h, i) => hist.append(el('span', { class: 'rl-num ' + color(h.n) + (h.m ? ' zap' : '') + (i === 0 ? ' newest' : ''), text: h.n, title: h.m ? h.m + 'x' : '' })));
       }
       function place(k) {
         if (spinning) return;
@@ -115,78 +142,172 @@
         const cap = LV.maxBet(LV.shownBalance());
         if (total() + chip > cap) { LV.sfx.error(); LV.toast('Max 95% of your chips per spin: ' + LV.fmt(cap), 'bad'); return; }
         bets.set(k, (bets.get(k) || 0) + chip); stack.push([k, chip]); LV.sfx.chip();
-        if (lastN !== null) { lastN = null; }
+        lastN = null; lucky = {};
         draw();
         const ch = cells[k].querySelector('.rl-chip'); ch && ch.classList.add('drop');
       }
 
+      // Lightning bolts drawn on a canvas over the table.
+      const fxc = el('canvas', { class: 'rl-fx' }); body.append(fxc);
+      const bolts = [];
+      function bolt(cell) {
+        const br = body.getBoundingClientRect(), cr = cell.getBoundingClientRect();
+        const x1 = cr.left - br.left + cr.width / 2, y1 = cr.top - br.top + cr.height / 2;
+        const x0 = x1 + (LV.rand() - 0.5) * br.width * 0.3, pts = [[x0, -10]], seg = 9;
+        for (let i = 1; i < seg; i++) { const f = i / seg; pts.push([x0 + (x1 - x0) * f + (LV.rand() - 0.5) * 34 * (1 - f * 0.6), -10 + (y1 + 10) * f]); }
+        pts.push([x1, y1]);
+        const forks = [];
+        for (let i = 2; i < seg - 1; i += 3) { const [fx0, fy0] = pts[i]; forks.push([[fx0, fy0], [fx0 + (LV.rand() - 0.5) * 60, fy0 + 20 + LV.rand() * 30], [fx0 + (LV.rand() - 0.5) * 90, fy0 + 50 + LV.rand() * 30]]); }
+        bolts.push({ pts, forks, t0: performance.now() });
+        if (bolts.length === 1) requestAnimationFrame(paintBolts);
+      }
+      function paintBolts(t) {
+        const { c, w, h } = LV.fitCanvas(fxc); c.clearRect(0, 0, w, h);
+        for (let i = bolts.length - 1; i >= 0; i--) {
+          const b = bolts[i], age = (t - b.t0) / 520; if (age >= 1) { bolts.splice(i, 1); continue; }
+          const a = age < 0.15 ? 1 : 1 - (age - 0.15) / 0.85, flick = 0.65 + 0.35 * Math.sin(t / 18);
+          if (age < 0.12) { c.fillStyle = `rgba(200,220,255,${0.22 * (1 - age / 0.12)})`; c.fillRect(0, 0, w, h); }
+          const line = (pts, lw) => { c.beginPath(); pts.forEach(([x, y], j) => (j ? c.lineTo(x, y) : c.moveTo(x, y))); c.lineWidth = lw; c.stroke(); };
+          c.lineCap = c.lineJoin = 'round';
+          c.shadowColor = '#7fb4ff'; c.shadowBlur = 24;
+          c.strokeStyle = `rgba(120,170,255,${0.55 * a * flick})`; line(b.pts, 9); b.forks.forEach((f) => line(f, 4));
+          c.shadowBlur = 0; c.strokeStyle = `rgba(255,255,255,${a})`; line(b.pts, 2.6); b.forks.forEach((f) => line(f, 1.2));
+          const [ex, ey] = b.pts[b.pts.length - 1], g = c.createRadialGradient(ex, ey, 0, ex, ey, 46);
+          g.addColorStop(0, `rgba(255,240,180,${0.9 * a})`); g.addColorStop(1, 'rgba(255,200,80,0)'); c.fillStyle = g; c.fillRect(ex - 46, ey - 46, 92, 92);
+        }
+        if (bolts.length) requestAnimationFrame(paintBolts); else c.clearRect(0, 0, w, h);
+      }
+
       let rotW = 0;
-      function spin() {
+      const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      async function spin() {
         if (spinning || !bets.size) return;
         const stake = total();
         const r = LV.openRound('roulette', stake, null, false);
         if (r.error) { LV.toast(r.error + (/95%|Not enough/.test(r.error) ? '. Remove some chips.' : ''), 'bad'); return; }
-        const n = LV.randInt(37);
-        let pay = 0; bets.forEach((v, k) => { const s = spot(k); if (s.win(n)) pay += v * s.x; });
+        const n = LV.randInt(37), struck = strike();
+        let pay = 0; bets.forEach((v, k) => { pay += v * ret(k, n, struck); });
         LV.settle(r, 0, { pay, hold: true });
-        spinning = true; lastN = null; P.lock(true); P.setButton('busy', 'Spinning…', '', false); draw();
-        LV.sfx.bet(); LV.sfx.roll();
+        spinning = true; lastN = null; lucky = {}; P.lock(true); P.setButton('busy', 'Lightning…', '', false); draw();
+        LV.sfx.bet();
+        // 1) lightning strikes the table, one number at a time
+        board.classList.add('storm');
+        await wait(350);
+        for (const k of Object.keys(struck)) {
+          if (!body.isConnected) { LV.reveal(r.hold); return; }
+          lucky[k] = struck[k]; bolt(cells['n' + k]); LV.sfx.thunder(); draw();
+          cells['n' + k].classList.add('zapped');
+          await wait(480);
+        }
+        await wait(500);
+        board.classList.remove('storm');
+        if (!body.isConnected) { LV.reveal(r.hold); return; }
+        // 2) the wheel
+        P.setButton('busy', 'Spinning…', '', false);
+        const strip = overlay.querySelector('.rl-strip'); strip.innerHTML = '';
+        Object.keys(struck).forEach((k) => strip.append(el('span', { class: 'rl-zap ' + color(+k) }, el('b', { text: k }), el('i', { text: struck[k] + 'x' }))));
         overlay.classList.add('show'); overlay.querySelector('.rl-result').className = 'rl-result';
-        const a = (Math.PI * 2) / 37, i = WHEEL.indexOf(n);
-        const w0 = rotW, wf = w0 + Math.PI * 2 * 2 + LV.rand() * Math.PI * 2;
-        const bf = wf + i * a + a / 2 - Math.PI / 2, b0 = bf + Math.PI * 2 * 5;
-        const t0 = performance.now(), dur = 4600; let lastP = -1;
+        LV.sfx.roll();
+        const a = (Math.PI * 2) / 37, i = WHEEL.indexOf(n), pa = -Math.PI / 2 + i * a + a / 2;
+        const w0 = rotW, WT = Math.PI * 2 * 2.4, D = Math.PI * 2 * 6 + LV.rand() * Math.PI * 2;
+        const t0 = performance.now(), dur = 7000; let lastP = -1, shownRes = false, lastBounce = 0;
         const step = (t) => {
           if (!body.isConnected) { LV.reveal(r.hold); return; }
-          const f = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - f, 3);
-          rotW = w0 + (wf - w0) * e;
-          const ba = b0 + (bf - b0) * (1 - Math.pow(1 - f, 2.2));
-          const drop = f < 0.62 ? 0 : Math.min(1, (f - 0.62) / 0.3);
-          const bounce = drop > 0 && drop < 1 ? Math.abs(Math.sin(drop * Math.PI * 3)) * (1 - drop) * 0.06 : 0;
-          const pocket = Math.floor((((ba - rotW + Math.PI / 2) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / a);
-          if (drop > 0 && pocket !== lastP) { lastP = pocket; LV.sfx.tick(1.4); }
-          wheel(rotW, ba, 1 - drop * 0.27 + bounce);
+          const f = Math.min(1, (t - t0) / dur);
+          rotW = w0 + WT * (1 - Math.pow(1 - f, 2));
+          const L = 0.74, fl = Math.min(1, f / L);
+          let rel = pa + D * Math.pow(1 - fl, 2.4);
+          const d = Math.max(0, Math.min(1, (f - 0.5) / (L - 0.5))); // 0 on the track, 1 in the pocket
+          if (d > 0 && d < 1) rel += a * 1.3 * Math.sin(d * Math.PI * 3) * (1 - d);
+          const R0 = 0.885, R1 = 0.6, bounce = d > 0 && d < 1 ? Math.abs(Math.sin(d * Math.PI * 3)) * (1 - d) * 0.09 : 0;
+          const rad = R1 + (R0 - R1) * Math.pow(1 - d, 2) + bounce;
+          if (d > 0 && d < 1) {
+            const b = Math.floor(d * 3); if (b !== lastBounce) { lastBounce = b; LV.sfx.tick(1.1); }
+            const pocket = Math.floor((((rel + Math.PI / 2) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) / a);
+            if (pocket !== lastP) { lastP = pocket; LV.sfx.tick(1.5); }
+          }
+          wheel(rotW, rotW + rel, rad, struck, f >= L ? i : -1, t);
+          if (f >= L + 0.04 && !shownRes) {
+            shownRes = true;
+            const res = overlay.querySelector('.rl-result'), m = struck[n];
+            res.innerHTML = ''; res.append(el('b', { text: n }), el('span', { text: m ? m + 'x LIGHTNING' : color(n).toUpperCase() }));
+            res.className = 'rl-result in ' + color(n) + (m ? ' zap' : '');
+            if (m) LV.sfx.thunder();
+          }
           if (f < 1) return requestAnimationFrame(step);
-          const res = overlay.querySelector('.rl-result');
-          res.textContent = n + ' ' + color(n).toUpperCase(); res.className = 'rl-result in ' + color(n);
-          const h = LV.opt('roulette', 'hist', []); h.unshift(n); LV.opt('roulette', 'hist', 0, h.slice(0, 20));
+          const h = LV.opt('roulette', 'hist2', []); h.unshift({ n, m: struck[n] || 0 }); LV.opt('roulette', 'hist2', 0, h.slice(0, 20));
           setTimeout(() => {
             overlay.classList.remove('show');
             LV.reveal(r.hold); spinning = false; lastN = n; P.lock(false); draw();
+            for (const k in cells) cells[k].classList.remove('zapped');
             if (pay > stake) { LV.celebrate(board, pay / stake); LV.resultBadge(body, true, pay / stake, pay); }
             else if (pay > 0) { LV.sfx.chip(); LV.toast(n + ' ' + color(n) + ': ' + LV.fmt(pay) + ' of your ' + LV.fmt(stake) + ' back', 'info'); }
             else LV.sfx.lose();
-          }, 1100);
+          }, 1000);
         };
         requestAnimationFrame(step);
       }
-      function wheel(rot, ballA, ballR) {
+      function wheel(rot, ballA, ballR, struck, landed, now) {
         const { c, w, h } = LV.fitCanvas(cv);
         const R = Math.min(w, h) / 2 - 4, cx = w / 2, cy = h / 2, a = (Math.PI * 2) / 37;
         if (R < 30) return;
         c.clearRect(0, 0, w, h);
-        c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fillStyle = '#5b3a1d'; c.fill();
-        c.beginPath(); c.arc(cx, cy, R * 0.9, 0, 7); c.fillStyle = '#2a1a0e'; c.fill();
+        // bowl and rim
+        let g = c.createRadialGradient(cx, cy, R * 0.7, cx, cy, R);
+        g.addColorStop(0, '#2a1708'); g.addColorStop(0.6, '#6b4220'); g.addColorStop(0.92, '#8a5a2c'); g.addColorStop(1, '#3a210d');
+        c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fillStyle = g; c.fill();
+        c.beginPath(); c.arc(cx, cy, R * 0.985, 0, 7); c.strokeStyle = '#e0b25a'; c.lineWidth = Math.max(1.5, R * 0.012); c.stroke();
+        // ball track
+        g = c.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 0.95);
+        g.addColorStop(0, '#0c1020'); g.addColorStop(0.5, '#262d45'); g.addColorStop(1, '#10131f');
+        c.beginPath(); c.arc(cx, cy, R * 0.95, 0, Math.PI * 2); c.moveTo(cx + R * 0.8, cy); c.arc(cx, cy, R * 0.8, Math.PI * 2, 0, true); c.fillStyle = g; c.fill('evenodd');
+        // deflector diamonds (fixed)
+        for (let k = 0; k < 8; k++) {
+          const an = k * Math.PI / 4 + Math.PI / 8, dx = cx + Math.cos(an) * R * 0.86, dy = cy + Math.sin(an) * R * 0.86, s = R * 0.035;
+          c.save(); c.translate(dx, dy); c.rotate(an); c.beginPath(); c.moveTo(-s * 1.6, 0); c.lineTo(0, -s * 0.7); c.lineTo(s * 1.6, 0); c.lineTo(0, s * 0.7); c.closePath();
+          c.fillStyle = '#ffe08a'; c.shadowColor = '#000'; c.shadowBlur = 4; c.fill(); c.restore();
+        }
+        // rotating part
         c.save(); c.translate(cx, cy); c.rotate(rot);
+        const pulse = 0.55 + 0.45 * Math.sin(now / 120);
         WHEEL.forEach((n, i) => {
-          const a0 = -Math.PI / 2 + i * a;
-          c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, R * 0.86, a0, a0 + a); c.closePath();
-          c.fillStyle = n === 0 ? '#1d9d5c' : REDS.has(n) ? '#d42a45' : '#151a2c'; c.fill();
-          c.strokeStyle = '#c8973a'; c.lineWidth = 1; c.stroke();
-          c.save(); c.rotate(a0 + a / 2); c.fillStyle = '#fff'; c.font = `700 ${Math.max(8, R * 0.075)}px Orbitron, Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.translate(R * 0.76, 0); c.rotate(Math.PI / 2); c.fillText(n, 0, 0); c.restore();
+          const a0 = -Math.PI / 2 + i * a, base = n === 0 ? '#1d9d5c' : REDS.has(n) ? '#d42a45' : '#151a2c';
+          c.beginPath(); c.arc(0, 0, R * 0.8, a0, a0 + a); c.arc(0, 0, R * 0.66, a0 + a, a0, true); c.closePath(); c.fillStyle = base; c.fill();
+          c.beginPath(); c.arc(0, 0, R * 0.66, a0, a0 + a); c.arc(0, 0, R * 0.53, a0 + a, a0, true); c.closePath();
+          c.fillStyle = n === 0 ? '#136b3f' : REDS.has(n) ? '#8e1b2e' : '#0b0e19'; c.fill();
+          if (struck[n] || i === landed) {
+            c.beginPath(); c.arc(0, 0, R * 0.8, a0, a0 + a); c.arc(0, 0, R * 0.53, a0 + a, a0, true); c.closePath();
+            c.fillStyle = i === landed ? 'rgba(255,255,255,.28)' : `rgba(255,201,64,${0.35 * pulse + 0.2})`; c.fill();
+            c.strokeStyle = i === landed ? '#fff' : '#ffc940'; c.lineWidth = 2; c.stroke();
+          }
+          c.save(); c.rotate(a0 + a / 2); c.fillStyle = struck[n] ? '#ffe9a8' : '#fff'; c.font = `700 ${Math.max(8, R * 0.072)}px Orbitron, Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
+          c.translate(R * 0.73, 0); c.rotate(Math.PI / 2); c.fillText(n, 0, 0); c.restore();
         });
-        c.beginPath(); c.arc(0, 0, R * 0.62, 0, 7); c.fillStyle = '#2a1a0e'; c.fill();
-        const g = c.createRadialGradient(0, 0, 4, 0, 0, R * 0.55); g.addColorStop(0, '#ffe08a'); g.addColorStop(1, '#8a5a1a');
-        c.beginPath(); c.arc(0, 0, R * 0.5, 0, 7); c.fillStyle = g; c.fill();
-        for (let k = 0; k < 4; k++) { c.save(); c.rotate(k * Math.PI / 2); c.fillStyle = '#c8973a'; c.fillRect(-3, -R * 0.45, 6, R * 0.9); c.restore(); }
-        c.beginPath(); c.arc(0, 0, R * 0.1, 0, 7); c.fillStyle = '#ffe08a'; c.fill();
+        c.strokeStyle = '#d8a84a'; c.lineWidth = Math.max(1, R * 0.008);
+        for (let k = 0; k < 37; k++) { const an = -Math.PI / 2 + k * a; c.beginPath(); c.moveTo(Math.cos(an) * R * 0.53, Math.sin(an) * R * 0.53); c.lineTo(Math.cos(an) * R * 0.8, Math.sin(an) * R * 0.8); c.stroke(); }
+        [0.8, 0.66, 0.53].forEach((k) => { c.beginPath(); c.arc(0, 0, R * k, 0, 7); c.stroke(); });
+        // cone and turret
+        g = c.createRadialGradient(-R * 0.1, -R * 0.1, R * 0.05, 0, 0, R * 0.53);
+        g.addColorStop(0, '#9a6a35'); g.addColorStop(0.7, '#5b3a1d'); g.addColorStop(1, '#2e1c0c');
+        c.beginPath(); c.arc(0, 0, R * 0.53, 0, 7); c.fillStyle = g; c.fill();
+        for (let k = 0; k < 4; k++) {
+          c.save(); c.rotate(k * Math.PI / 2);
+          const gg = c.createLinearGradient(-R * 0.03, 0, R * 0.03, 0); gg.addColorStop(0, '#a87a2a'); gg.addColorStop(0.5, '#ffe08a'); gg.addColorStop(1, '#a87a2a');
+          c.fillStyle = gg; c.fillRect(-R * 0.025, -R * 0.36, R * 0.05, R * 0.36);
+          c.beginPath(); c.arc(0, -R * 0.38, R * 0.045, 0, 7); c.fill(); c.restore();
+        }
+        g = c.createRadialGradient(-R * 0.03, -R * 0.03, 1, 0, 0, R * 0.12); g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#b8862e');
+        c.beginPath(); c.arc(0, 0, R * 0.11, 0, 7); c.fillStyle = g; c.fill();
         c.restore();
-        const br = R * 0.94 * ballR - R * 0.08;
-        const bx = cx + Math.cos(ballA) * br, by = cy + Math.sin(ballA) * br;
-        const bg = c.createRadialGradient(bx - 2, by - 2, 1, bx, by, R * 0.04);
-        bg.addColorStop(0, '#fff'); bg.addColorStop(1, '#b9c2dd');
-        c.beginPath(); c.arc(bx, by, Math.max(4, R * 0.035), 0, 7); c.fillStyle = bg; c.shadowColor = '#000a'; c.shadowBlur = 6; c.fill(); c.shadowBlur = 0;
+        // gloss
+        g = c.createLinearGradient(cx - R, cy - R, cx + R * 0.4, cy + R * 0.4); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.5, 'rgba(255,255,255,0)');
+        c.beginPath(); c.arc(cx, cy, R * 0.95, 0, 7); c.fillStyle = g; c.fill();
+        // ball with shadow
+        const br = R * ballR, bx = cx + Math.cos(ballA) * br, by = cy + Math.sin(ballA) * br, rb = Math.max(4, R * 0.034);
+        c.beginPath(); c.arc(bx + rb * 0.4, by + rb * 0.5, rb, 0, 7); c.fillStyle = 'rgba(0,0,0,.45)'; c.fill();
+        const bg = c.createRadialGradient(bx - rb * 0.4, by - rb * 0.4, rb * 0.1, bx, by, rb);
+        bg.addColorStop(0, '#fff'); bg.addColorStop(0.6, '#e4e8f4'); bg.addColorStop(1, '#8b93ad');
+        c.beginPath(); c.arc(bx, by, rb, 0, 7); c.fillStyle = bg; c.fill();
       }
       draw();
       const unbind = LV.bindSpace(P.btn);

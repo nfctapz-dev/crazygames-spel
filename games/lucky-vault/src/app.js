@@ -47,8 +47,7 @@
       LV.mode() === 'compete' ? row('Daily re-buy', 'Reset your Compete wallet to ' + LV.fmt(LV.START) + ' once a day. Your best score is kept.', 'Re-buy', LV.canRebuy(), claim(LV.rebuy, LV.START, 'Compete wallet reset to ' + LV.fmt(LV.START)),
         open ? 'Finish open rounds first' : LV.competeInfo().rebuy === dayKeyNow() ? 'Used today' : 'Below ' + LV.fmt(LV.START)) : null,
       LV.mode() === 'compete' ? el('p', { class: 'note', text: 'Free refills and the daily bonus belong to Classic mode. Switch in the lobby.' }) : null,
-      LV.mode() === 'compete' ? null : row('Free refill', '+' + LV.fmt(LV.REFILL) + ' chips when you have less than ' + LV.fmt(LV.REFILL_BELOW), 'Claim', LV.canRefill(), claim(LV.refill, LV.REFILL, 'free chips added'),
-        open && LV.shownBalance() < LV.REFILL_BELOW ? 'Finish open rounds first' : 'Below ' + LV.fmt(LV.REFILL_BELOW)),
+      LV.mode() === 'compete' ? null : row('Free chips', '+' + LV.fmt(LV.REFILL) + ' chips, as often as you like', 'Add', LV.canRefill(), claim(LV.refill, LV.REFILL, 'free chips added'), ''),
       LV.mode() === 'compete' ? null : row('Daily bonus', '+' + LV.fmt(LV.DAILY) + ' chips once a day', 'Claim', LV.dailyReady(), claim(LV.claimDaily, LV.DAILY, 'daily bonus added'), 'Next in ' + fmtWait(LV.msToNextDay())),
       LV.ADS_ENABLED ? row('Watch a short ad', '+' + LV.fmt(LV.AD_BONUS) + ' chips, optional', 'Watch', LV.canAdRefill(), claim(LV.adRefill, LV.AD_BONUS, 'chips added'), 'When you are low on chips') : null,
       el('p', { class: 'note', text: 'Chips are always free and have no cash value.' }));
@@ -75,7 +74,7 @@
     const b = $('#balance');
     const free = LV.canRefill() || LV.dailyReady() || LV.canRebuy();
     $('#btnRefill').classList.toggle('off', !free);
-    $('#btnRefill').classList.toggle('dot', free);
+    $('#btnRefill').classList.toggle('dot', LV.dailyReady() || LV.canRebuy() || (LV.canRefill() && target < LV.REFILL_BELOW));
     $('#balancePill').classList.toggle('compete', LV.mode() === 'compete');
     if (shown === null || !ev || (ev && ev.bet) || target < shown) {
       $('#balancePill').classList.toggle('down', !!(ev && ev.bet));
@@ -137,7 +136,7 @@
       goLobby(true);
     } }, el('span', { class: 'mt-ico', html: icon }), el('span', { class: 'mt-txt' }, el('b', { text: title }), el('span', { text: text })), m === id ? el('span', { class: 'mt-on', text: 'Playing' }) : el('span', { class: 'mt-go', text: 'Switch' }));
     return el('div', { class: 'mode-switch' },
-      tile('classic', 'Classic', 'Play freely. Free refills and a daily bonus.', LV.icons.chip),
+      tile('classic', 'Classic', 'Play freely. Add 1,000 free chips any time.', LV.icons.chip),
       tile('compete', 'Compete', 'Weekly race for the biggest wallet against other players.', TROPHY));
   }
   function boardPanel() {

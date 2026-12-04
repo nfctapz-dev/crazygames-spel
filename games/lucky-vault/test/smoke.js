@@ -42,8 +42,8 @@ const only = process.argv[3];
       else if (id === 'hilo') { await act(); await W(400); await click('.hilo-btn.hi'); await W(400); await shot('a'); await act(); }
       else if (id === 'tower') { await act(); await W(300); await click('.tw-row.active .tw-tile'); await W(300); await shot('a'); await act(); }
       else if (id === 'drop') { for (let i = 0; i < 4; i++) { await act(); await W(120); } await W(600); await shot('a'); await W(2000); }
-      else if (id === 'blackjack') { await act(); await W(900); await shot('a'); await click('.bj-btn.stand'); await W(3200); }
-      else if (id === 'roulette') { await click('.rl-cell', 17); await click('.rl-cell', 45); await click('.rl-cell', 40); await W(200); await shot('a0'); await act(); await W(2500); await shot('a'); await W(4000); }
+      else if (id === 'blackjack') { await act(); await W(2200); await shot('a'); await click('.bj-btn.stand'); await W(3600); }
+      else if (id === 'roulette') { await click('.rl-cell', 17); await click('.rl-cell', 45); await click('.rl-cell', 40); await W(200); await shot('a0'); await act(); await W(5000); await shot('a'); await W(7000); }
       else { await act(); await W(id === 'wheel' ? 1200 : 400); await shot('a'); await W(id === 'wheel' ? 3000 : 1200); }
       await shot('b');
       await p.evaluate(() => LV.goLobby());

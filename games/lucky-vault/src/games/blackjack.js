@@ -58,34 +58,57 @@
       const msg = el('div', { class: 'bj-msg', text: 'Blackjack pays 3 to 2' });
       const btn = (k, label, key) => el('button', { class: 'bj-btn ' + k, 'data-act': k, onclick: () => act(k) }, el('b', { text: label }), el('span', { text: key }));
       const bar = el('div', { class: 'bj-bar' }, btn('hit', 'Hit', 'H'), btn('stand', 'Stand', 'S'), btn('double', 'Double', 'D'), btn('split', 'Split', 'P'));
-      body.append(el('div', { class: 'bj' },
+      const felt = el('div', { class: 'bj-felt', html: '<svg viewBox="0 0 400 140" aria-hidden="true"><defs><path id="bjArc" d="M30 30 Q200 150 370 30"/><path id="bjArc2" d="M62 18 Q200 118 338 18"/></defs>' +
+        '<path d="M14 36 Q200 172 386 36" fill="none" stroke="#ffe08a55" stroke-width="2"/><path d="M14 46 Q200 182 386 46" fill="none" stroke="#ffe08a33" stroke-width="1"/>' +
+        '<text font-family="Orbitron,Arial" font-weight="900" font-size="17" fill="#ffe08acc" letter-spacing="3"><textPath href="#bjArc" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>' +
+        '<text font-family="Rajdhani,Arial" font-weight="700" font-size="11" fill="#cfeee099" letter-spacing="2"><textPath href="#bjArc2" startOffset="50%" text-anchor="middle">DEALER MUST STAND ON ALL 17s</textPath></text></svg>' });
+      const shoe = el('div', { class: 'bj-shoe' }, el('span'), el('span'), el('span'));
+      body.append(el('div', { class: 'bj' }, felt, shoe,
         el('div', { class: 'bj-side' }, el('div', { class: 'bj-label' }, 'Dealer ', dealerTot), dealerRow),
         msg,
         el('div', { class: 'bj-side player' }, handsBox),
         bar));
-      const shown = { d: 0, h: [] };
+      const shown = { d: 0, h: [], hole: false, tot: {} };
+      const CARD_GAP = 0.26; // seconds between cards in the opening deal
+      const pop = (node, key, text) => { if (shown.tot[key] !== text && text !== '') { node.classList.remove('pop'); void node.offsetWidth; node.classList.add('pop'); } shown.tot[key] = text; };
 
       // ---------------------------------------------------------------- render
-      function render(v) {
+      // order (opening deal only): the slot of each card in the dealing sequence
+      function render(v, order) {
         v = v || (r ? { dealer: r.data.dealer, hole: true, hands: r.data.hands, cur: r.data.cur } : view);
         if (!v) { dealerRow.innerHTML = ''; handsBox.innerHTML = ''; dealerTot.textContent = ''; return; }
         const dc = v.dealer.slice(0, v.dShown ?? v.dealer.length);
+        const flip = shown.hole && !v.hole;
         dealerRow.innerHTML = '';
-        dc.forEach((c, i) => dealerRow.append(cardEl(v.hole && i === 1 ? null : c, i >= shown.d ? 'deal' : '')));
-        shown.d = dc.length;
+        dc.forEach((c, i) => {
+          const hid = v.hole && i === 1, card = cardEl(hid ? null : c, (i >= shown.d ? 'deal' : '') + (flip && i === 1 ? ' flip' : '') + (hid ? ' hole' : ''));
+          if (order && i >= shown.d) card.style.animationDelay = order.d[i] * CARD_GAP + 's';
+          dealerRow.append(card);
+        });
+        shown.d = dc.length; shown.hole = !!v.hole;
         const ds = v.hole ? score([dc[0]]) : score(dc);
-        dealerTot.textContent = dc.length ? (ds.t > 21 ? 'Bust' : ds.t) : '';
-        dealerTot.className = 'bj-tot' + (!v.hole && ds.t > 21 ? ' bust' : '');
+        const dtxt = dc.length ? String(ds.t > 21 ? 'Bust' : ds.t) : '';
+        dealerTot.textContent = dtxt; pop(dealerTot, 'd', dtxt);
+        dealerTot.className = 'bj-tot' + (!v.hole && ds.t > 21 ? ' bust' : '') + (dealerTot.classList.contains('pop') ? ' pop' : '');
+        if (order) dealerTot.style.animationDelay = (order.d[0] * CARD_GAP + 0.2) + 's'; else dealerTot.style.animationDelay = '';
         handsBox.innerHTML = '';
         v.hands.forEach((h, i) => {
           const s = score(h.cards);
           const row = el('div', { class: 'bj-cards' });
-          h.cards.forEach((c, j) => row.append(cardEl(c, j >= (shown.h[i] || 0) ? 'deal' : '')));
+          h.cards.forEach((c, j) => {
+            const card = cardEl(c, j >= (shown.h[i] || 0) ? 'deal' : '');
+            if (order && j >= (shown.h[i] || 0)) card.style.animationDelay = order.h[j] * CARD_GAP + 's';
+            row.append(card);
+          });
           shown.h[i] = h.cards.length;
           const tag = h.res ? el('span', { class: 'bj-res ' + h.res.cls, text: h.res.text }) : null;
+          const ttxt = String(s.t > 21 ? 'Bust' : (s.soft && s.t < 21 ? s.t - 10 + '/' + s.t : s.t));
+          const tot = el('span', { class: 'bj-tot' + (s.t > 21 ? ' bust' : '') + (s.t === 21 ? ' bj21' : ''), text: ttxt });
+          pop(tot, 'h' + i, ttxt);
+          if (order) tot.style.animationDelay = (order.h[1] * CARD_GAP + 0.2) + 's';
+          const chips = el('div', { class: 'bj-stack' + (h.doubled ? ' dbl' : '') }, el('i'), el('i'), el('i'), h.doubled ? el('i', { class: 'b' }) : null, h.doubled ? el('i', { class: 'b' }) : null);
           handsBox.append(el('div', { class: 'bj-hand' + (r && v.hands.length > 1 && i === v.cur ? ' cur' : '') + (h.res ? ' ' + h.res.cls : '') },
-            el('div', { class: 'bj-label' }, el('span', { class: 'bj-tot' + (s.t > 21 ? ' bust' : '') , text: s.t > 21 ? 'Bust' : (s.soft && s.t < 21 ? s.t - 10 + '/' + s.t : s.t) }),
-              el('span', { class: 'bj-bet', text: LV.fmt(h.bet) + (h.doubled ? ' ×2' : '') })),
+            el('div', { class: 'bj-label' }, tot, chips, el('span', { class: 'bj-bet', text: LV.fmt(h.bet) })),
             row, tag));
         });
       }
@@ -110,13 +133,27 @@
         const p1 = draw(), d1 = draw(), p2 = draw(), d2 = draw();
         const res = LV.openRound('blackjack', bet, { dealer: [d1, d2], hands: [{ cards: [p1, p2], bet }], cur: 0, split: false }, true);
         if (res.error) { LV.toast(res.error, 'bad'); return; }
-        r = res; view = null; shown.d = 0; shown.h = [];
-        LV.sfx.bet(); LV.sfx.card();
+        r = res; view = null; shown.d = 0; shown.h = []; shown.hole = false; shown.tot = {};
+        LV.sfx.bet();
         msg.textContent = ''; msg.className = 'bj-msg';
-        const dBJ = isBJ(r.data.dealer), pBJ = isBJ(p1 && [p1, p2]);
-        if (dBJ || pBJ) { render(); anim = true; buttons(); return void setTimeout(() => { anim = false; finish(); }, 650); }
-        render(); buttons();
-        msg.textContent = 'Your move';
+        const dBJ = isBJ(r.data.dealer), pBJ = isBJ([p1, p2]);
+        anim = true; render(null, { h: [0, 2], d: [1, 3] }); buttons();
+        for (let k = 0; k < 4; k++) setTimeout(() => body.isConnected && LV.sfx.card(), k * CARD_GAP * 1000);
+        const peek = val(d1) >= 10; // dealer shows an Ace or a 10-value card
+        let t = 3 * CARD_GAP * 1000 + 420;
+        if (peek) {
+          setTimeout(() => {
+            if (!body.isConnected) return;
+            msg.textContent = 'Dealer checks for blackjack…';
+            const hole = dealerRow.querySelector('.hole'); hole && hole.classList.add('peek');
+          }, t);
+          t += 900;
+        }
+        setTimeout(() => {
+          anim = false;
+          if (dBJ || pBJ) return finish();
+          buttons(); msg.textContent = 'Your move';
+        }, t);
       }
       function act(k) {
         if (!r || r.done || anim) return;
@@ -172,15 +209,18 @@
         let n = 2;
         const base = { dealer, hole: false, hands: d.hands, cur: -1 };
         LV.sfx.card(); render(Object.assign({}, base, { dShown: 2 }));
+        msg.textContent = ''; msg.className = 'bj-msg';
         const step = () => {
           if (!body.isConnected) { LV.reveal(rr.hold); return; }
-          if (n < dealer.length) { n++; LV.sfx.card(); render(Object.assign({}, base, { dShown: n })); return void setTimeout(step, 520); }
+          if (n < dealer.length) { n++; LV.sfx.card(); render(Object.assign({}, base, { dShown: n })); return void setTimeout(step, 650); }
           view = { dealer, hole: false, hands, cur: -1 };
           render(view);
           LV.reveal(rr.hold); anim = false; buttons();
           const net = pay - stake;
-          msg.textContent = net > 0 ? 'You win ' + LV.fmt(pay) : net === 0 ? 'Push. Bet returned.' : dBJ ? 'Dealer has blackjack' : 'Dealer wins';
-          msg.className = 'bj-msg ' + (net > 0 ? 'win' : net === 0 ? 'push' : 'loss');
+          msg.innerHTML = '';
+          msg.append(el('b', { text: net > 0 ? (hands.some((h) => h.res.text === 'Blackjack!') ? 'Blackjack!' : 'You win') : net === 0 ? 'Push' : dBJ ? 'Dealer blackjack' : 'Dealer wins' }),
+            el('span', { text: net > 0 ? '+' + LV.fmt(net) : net === 0 ? 'Bet returned' : '-' + LV.fmt(-net) }));
+          msg.className = 'bj-msg banner ' + (net > 0 ? 'win' : net === 0 ? 'push' : 'loss');
           if (net > 0) LV.celebrate(handsBox, pay / stake); else if (net < 0) LV.sfx.lose();
         };
         setTimeout(step, 520);
