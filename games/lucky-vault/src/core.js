@@ -12,6 +12,8 @@
   LV.REFILL = 100000;          // free refill amount
   LV.REFILL_BELOW = 1000;      // refill allowed when balance is under 10.00
   LV.MIN_BET = 10;             // 0.10 chips
+  LV.MAX_SHARE = 0.7;          // one round can stake at most 70% of the wallet
+  LV.maxBet = (bal) => Math.floor(bal * LV.MAX_SHARE);
   const KEY = 'lucky-vault-v1';
 
   // ---------------------------------------------------------------- helpers
@@ -127,8 +129,10 @@
     sync();
     if (!Number.isInteger(bet) || bet < LV.MIN_BET) return { error: 'Minimum bet is ' + LV.fmt(LV.MIN_BET) };
     if (bet > S.balance) return { error: 'Not enough chips' };
+    const cap = LV.maxBet(S.balance);
+    if (bet > cap) return { error: 'You can bet at most 70% of your chips (' + LV.fmt(cap) + ')' };
     if (S.active[game]) return { error: 'Finish the current round first' };
-    const r = { id: Date.now().toString(36) + LV.randInt(1e9).toString(36), game, bet, data, t: Date.now(), persist: !!persist };
+    const r = { id: Date.now().toString(36) + LV.randInt(1e9).toString(36), game, bet, cap, data, t: Date.now(), persist: !!persist };
     S.balance -= bet;
     S.stats.bets++; S.stats.wagered += bet;
     if (persist) S.active[game] = r;
@@ -137,6 +141,21 @@
     return r;
   };
   LV.activeRound = (game) => S.active[game] || null;
+  // Add to the stake of an open round (Blackjack double/split). The round's
+  // total stake stays within 70% of the wallet it started with.
+  LV.addStake = function (r, extra) {
+    if (!r || r.done) return { error: 'Round is over' };
+    sync();
+    if (r.persist && (!S.active[r.game] || S.active[r.game].id !== r.id)) return { error: 'Round is over' };
+    if (!Number.isInteger(extra) || extra <= 0) return { error: 'Invalid amount' };
+    if (extra > S.balance) return { error: 'Not enough chips' };
+    if (r.bet + extra > r.cap) return { error: 'Over the 70% limit for this round' };
+    S.balance -= extra; r.bet += extra; S.stats.wagered += extra;
+    if (r.persist) S.active[r.game] = r;
+    save(); LV.emit('balance', { bet: true });
+    return { ok: true };
+  };
+  LV.canAddStake = (r, extra) => !!r && !r.done && extra <= S.balance && r.bet + extra <= r.cap;
   LV.updateRound = function (r) { // save progress of a persistent round
     if (r.done || !r.persist) return;
     if (!S.active[r.game] || S.active[r.game].id !== r.id) return;
@@ -145,12 +164,14 @@
 
   // Settle once. Returns the payout in cents, or null if already settled.
   // opts.hold: keep the win out of the shown balance until LV.reveal(id).
+  // opts.pay: pay this many cents instead of bet × mult (table games).
   LV.settle = function (r, mult, opts = {}) {
+    if (opts.pay != null) mult = r.bet ? opts.pay / r.bet : 0;
     if (!r || r.done) return null;
     sync();
     if (r.persist && (!S.active[r.game] || S.active[r.game].id !== r.id)) { r.done = true; return null; }
     r.done = true;
-    const pay = LV.payout(r.bet, mult);
+    const pay = opts.pay != null ? Math.max(0, Math.floor(opts.pay)) : LV.payout(r.bet, mult);
     S.balance += pay;
     if (r.persist) delete S.active[r.game];
     S.stats.paid += pay;
@@ -337,19 +358,22 @@
     const stored = S.settings.bets[game] ?? 1000;
     const input = LV.el('input', { class: 'bet-input', type: 'text', inputmode: 'decimal', autocomplete: 'off', value: (stored / 100).toFixed(2), 'aria-label': 'Bet amount' });
     const field = LV.el('div', { class: 'field' },
-      LV.el('label', { class: 'field-label' }, 'Bet Amount', LV.el('span', { class: 'field-hint' })),
+      LV.el('label', { class: 'field-label' }, 'Bet Amount', LV.el('span', { class: 'field-hint' }), LV.el('span', { class: 'field-max' })),
       LV.el('div', { class: 'bet-row' },
         LV.el('div', { class: 'bet-box' }, LV.el('span', { class: 'chip-ico', html: LV.icons.chip }), input),
         LV.el('button', { class: 'mini-btn', text: '½', onclick: () => adj((c) => Math.floor(c / 2)) }),
         LV.el('button', { class: 'mini-btn', text: '2×', onclick: () => adj((c) => c * 2) }),
-        LV.el('button', { class: 'mini-btn', text: 'Max', onclick: () => adj(() => LV.shownBalance()) })));
+        LV.el('button', { class: 'mini-btn', text: 'Max', onclick: () => adj(() => LV.maxBet(LV.shownBalance())) })));
     function adj(f) {
       if (P.locked) return;
       LV.sfx.chip();
       let c = LV.parseChips(input.value); if (isNaN(c)) c = LV.MIN_BET;
-      c = LV.clamp(f(c), LV.MIN_BET, Math.max(LV.MIN_BET, LV.shownBalance()));
+      c = LV.clamp(f(c), LV.MIN_BET, Math.max(LV.MIN_BET, LV.maxBet(LV.shownBalance())));
       input.value = (c / 100).toFixed(2); input.dispatchEvent(new Event('input'));
     }
+    const maxEl = field.querySelector('.field-max');
+    const updMax = () => { if (maxEl.dataset.init && !maxEl.isConnected) return LV.off('balance', updMax); maxEl.dataset.init = 1; maxEl.textContent = 'Max ' + LV.fmt(LV.maxBet(LV.shownBalance())); };
+    updMax(); LV.on('balance', updMax);
     input.addEventListener('focus', () => input.select());
     input.addEventListener('input', () => { field.classList.remove('bad'); o.onBetChange && o.onBetChange(); });
     input.addEventListener('blur', () => { const c = LV.parseChips(input.value); if (!isNaN(c)) input.value = (c / 100).toFixed(2); });
@@ -371,10 +395,12 @@
       if (isNaN(c)) msg = 'Enter a valid amount';
       else if (c < LV.MIN_BET) msg = 'Minimum bet is ' + LV.fmt(LV.MIN_BET);
       else if (c > LV.shownBalance()) msg = 'Not enough chips';
+      else if (c > LV.maxBet(LV.shownBalance())) msg = 'Max 70%: ' + LV.fmt(LV.maxBet(LV.shownBalance()));
       if (msg) {
         field.classList.remove('bad'); void field.offsetWidth; field.classList.add('bad');
         field.querySelector('.field-hint').textContent = msg; LV.sfx.error();
         if (LV.canRefill()) LV.toast('Out of chips? Tap + next to your balance for a free refill.', 'info', 3200);
+        else if (/70%/.test(msg)) LV.toast('You can bet at most 70% of your chips on one round.', 'info', 2600);
         return null;
       }
       field.querySelector('.field-hint').textContent = '';
@@ -477,5 +503,5 @@
 
   LV.games = [];
   LV.register = (g) => LV.games.push(g);
-  LV.rulesFooter = '<p class="rules-risk"><b>Risk:</b> every result is random. You can lose your whole bet on any round, and past results do not change future odds. Lucky Vault uses virtual chips only. They have no cash value and cannot be bought, sold or withdrawn.</p>';
+  LV.rulesFooter = '<p class="rules-risk"><b>Risk:</b> every result is random. You can lose your whole bet on any round, and past results do not change future odds. Lucky Vault uses virtual chips only. They have no cash value and cannot be bought, sold or withdrawn. One round can stake at most 70% of your chips.</p>';
 })();

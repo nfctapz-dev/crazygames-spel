@@ -85,11 +85,11 @@
       el('div', { class: 'lobby-inner' },
         el('section', { class: 'hero' },
           el('h1', { html: 'Welcome to <span>Lucky Vault</span>' }),
-          el('p', { text: 'Eight casino-style games with live multipliers and instant cash out. Play free with virtual chips.' }),
+          el('p', { text: 'Ten casino-style games with live multipliers, instant cash out, Blackjack and Roulette. Play free with virtual chips.' }),
           el('div', { class: 'hero-stats' },
             el('div', { class: 'hstat' }, el('b', { text: LV.fmt(LV.shownBalance()) }), el('span', { text: 'Chips' })),
             el('div', { class: 'hstat' }, el('b', { text: s.bestMult ? LV.fmtMult(s.bestMult) : '-' }), el('span', { text: 'Best multi' })),
-            el('div', { class: 'hstat' }, el('b', { text: '99%' }), el('span', { text: 'Return to player' }))),
+            el('div', { class: 'hstat' }, el('b', { text: '70%' }), el('span', { text: 'Max bet of wallet' }))),
           el('div', { class: 'hero-chips' }, el('i'), el('i'), el('i'))),
         el('div', { class: 'section-title' }, el('span', { text: 'Games' })),
         el('div', { class: 'grid' }, LV.games.map((g) => el('button', { class: 'card', style: { '--accent': g.color }, onclick: () => { LV.audio.unlock(); LV.sfx.click(); openGame(g); } },
@@ -98,10 +98,10 @@
           el('div', { class: 'card-body' },
             el('div', { class: 'card-name', text: g.name }),
             el('div', { class: 'card-tag', text: g.tag }),
-            el('div', { class: 'card-meta' }, g.cashout ? el('span', { class: 'badge cash', text: 'Cash out' }) : el('span', { class: 'badge', text: 'Instant' }), el('span', { class: 'badge max', text: 'Up to ' + g.max }))))
+            el('div', { class: 'card-meta' }, g.cashout ? el('span', { class: 'badge cash', text: 'Cash out' }) : el('span', { class: 'badge', text: g.table ? 'Table game' : 'Instant' }), el('span', { class: 'badge max', text: 'Up to ' + g.max }))))
         )),
         el('div', { class: 'lobby-foot' }, el('span', { class: 'age', text: 'FREE' }),
-          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every game has a 1% house edge (99% return to player) and every result is random. Tap <b>Rules</b> inside a game to see its odds.' }))));
+          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every result is random. The arcade games have a 1% house edge (99% return), Blackjack about 0.6% with perfect play and Roulette 2.7%. One round can stake at most 70% of your chips. Tap <b>Rules</b> inside a game to see its odds.' }))));
     return root;
   }
 
