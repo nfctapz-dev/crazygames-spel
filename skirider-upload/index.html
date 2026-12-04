@@ -1,0 +1,632 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0a0b">
+<title>Ski Rider</title>
+<!-- The CrazyGames SDK is fetched on its own (async): the splash and the game's download start at once. It is started
+     as soon as its file is here (__cgInit), while the game itself is still downloading. The game waits for it through
+     __cgSdk (true when it loaded, false when it failed). -->
+<script>window.__cgSdk = new Promise(function (r) { window.__cgSdkDone = function (ok) {
+  if (ok) try { var S = window.CrazyGames && window.CrazyGames.SDK; if (S && typeof S.init === 'function') window.__cgInit = S.init(); } catch (e) {}
+  r(ok); }; });</script>
+<script async src="https://sdk.crazygames.com/crazygames-sdk-v3.js" onload="__cgSdkDone(true)" onerror="__cgSdkDone(false)"></script>
+<style id="early">
+/* ---------- the Nordic Builders splash, shown when the game opens ---------- */
+#nb{position:fixed;inset:0;z-index:300;transition:opacity .55s ease,visibility .55s;display:grid;place-items:center;overflow:hidden;color:#fff;cursor:pointer;user-select:none;
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;font-weight:900;
+  background:radial-gradient(120% 90% at 50% 110%,#16324a 0%,#0b1626 55%,#060b14 100%)}
+#nb .au{position:absolute;left:-20%;right:-20%;height:46%;top:2%;filter:blur(38px);opacity:0;animation:auIn 1.2s .1s ease-out forwards}
+#nb .au i{position:absolute;inset:0;border-radius:50%;mix-blend-mode:screen}
+#nb .au i:nth-child(1){background:radial-gradient(50% 40% at 30% 60%,#2ee6a6 0%,transparent 70%);animation:auA 6s ease-in-out infinite alternate}
+#nb .au i:nth-child(2){background:radial-gradient(45% 35% at 65% 45%,#3fb6ff 0%,transparent 70%);animation:auB 7s ease-in-out infinite alternate}
+#nb .au i:nth-child(3){background:radial-gradient(30% 30% at 80% 65%,#a46bff 0%,transparent 70%);opacity:.7;animation:auA 5s ease-in-out infinite alternate-reverse}
+@keyframes auIn{to{opacity:.85}}
+@keyframes auA{from{transform:translateX(-6%) scaleY(.9)}to{transform:translateX(6%) scaleY(1.15)}}
+@keyframes auB{from{transform:translateX(5%) skewX(-8deg)}to{transform:translateX(-5%) skewX(8deg)}}
+#nb .sp{position:relative;display:flex;flex-direction:column;align-items:center;gap:2.5vh}
+#nb svg{display:block;height:min(62vh,560px);width:auto;max-width:86vw;overflow:visible;filter:drop-shadow(0 0 6px rgba(234,244,255,.45))}
+#nb .c{fill:none;stroke:#f4f9ff;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;stroke-dasharray:1;stroke-dashoffset:1;
+  animation:draw 1.15s calc(.3s + var(--i)*.28s) cubic-bezier(.45,0,.25,1) forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+#nb .nm{font-size:clamp(28px,6.4vw,54px);letter-spacing:.06em;line-height:1;white-space:nowrap;opacity:0;transform:translateY(14px);
+  animation:nmIn .6s 1.95s cubic-bezier(.2,.8,.3,1) forwards;text-shadow:0 4px 24px rgba(46,230,166,.25)}
+#nb .nm b{font-weight:900;background:linear-gradient(90deg,#2ee6a6,#3fb6ff 55%,#a46bff);-webkit-background-clip:text;background-clip:text;color:transparent}
+@keyframes nmIn{to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){#nb *{animation-duration:.01s!important;animation-delay:0s!important}}
+#nb.out{opacity:0;visibility:hidden;pointer-events:none}
+/* held still while the game starts up (that keeps the page busy), then played from the start */
+#nb.wait *{animation-play-state:paused!important}
+/* the loading screen: big daylight pictures from the game, quiet black type in the snow at the bottom left */
+.boot-cover{position:fixed;inset:0;z-index:250;overflow:hidden;background:linear-gradient(180deg,#1f5fae 0%,#5b93cf 42%,#cfe2f1 64%,#f4f8fb 72%,#ffffff 100%);color:#000;transition:opacity .6s ease,visibility .6s}
+body:not(.booting) .boot-cover{opacity:0;visibility:hidden}
+.boot-cover.gone{display:none}
+.bc-pic{position:absolute;inset:0;background:center/cover no-repeat;opacity:0;transform:scale(1.02);transition:opacity 1.4s ease}
+.bc-pic.on{opacity:1;animation:bcDrift 22s linear forwards}
+@keyframes bcDrift{from{transform:scale(1.02)}to{transform:scale(1.09)}}
+/* light off the snow in the corner, so black type reads on any of the pictures */
+.bc-haze{position:absolute;left:0;bottom:0;width:min(760px,78vw);height:min(360px,52vh);background:radial-gradient(120% 110% at 0% 100%,rgba(255,255,255,.92) 0%,rgba(255,255,255,.72) 34%,rgba(255,255,255,.32) 58%,rgba(255,255,255,0) 78%);pointer-events:none}
+.bc-mark{position:absolute;left:clamp(20px,3.4vw,48px);top:clamp(16px,3.4vh,36px);display:flex;align-items:center;gap:10px;color:#fff;font:700 clamp(20px,2vw,26px)/1 "Bahnschrift SemiCondensed",Bahnschrift,"DIN Alternate","Avenir Next Condensed","Segoe UI",system-ui,sans-serif;text-shadow:0 2px 14px rgba(0,0,0,.28)}
+.bc-mark svg{width:1.25em;height:1.25em;filter:drop-shadow(0 2px 8px rgba(0,0,0,.25))}
+.bc-info{position:absolute;left:clamp(20px,3.4vw,48px);bottom:clamp(18px,4.6vh,48px);width:min(460px,calc(100vw - 40px));font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}
+.bc-tip{margin:0 0 clamp(14px,2.2vh,22px);min-height:2.7em;max-width:40ch;font:500 clamp(14px,1.25vw,16px)/1.35 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;color:#000;transition:opacity .45s ease,transform .45s ease}
+.bc-tip.fade{opacity:0;transform:translateY(4px)}
+.bc-load{display:flex;align-items:baseline;gap:.42em;margin:0 0 12px;font:500 clamp(26px,2.6vw,36px)/1 "Bahnschrift SemiCondensed",Bahnschrift,"DIN Alternate","Avenir Next Condensed","Segoe UI",system-ui,sans-serif;letter-spacing:.005em;color:#000}
+.bc-load b{font-weight:700;font-variant-numeric:tabular-nums}
+.bc-bar{display:block;width:min(300px,70vw);height:2px;background:rgba(0,0,0,.16)}
+.bc-bar i{display:block;width:0;height:100%;background:#000;transition:width .3s linear}
+@media (max-height:480px){.bc-info{bottom:14px}.bc-tip{margin-bottom:10px}.bc-load{margin-bottom:8px}}
+@media (prefers-reduced-motion:reduce){.bc-pic.on{animation:none;transform:none}.bc-pic{transition:opacity .6s}}
+</style>
+<link rel="stylesheet" href="style.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="style.css"></noscript>
+</head>
+<body data-screen="lobby" class="booting">
+<div id="nb" class="wait" aria-label="Nordic Builders"><div class="au"><i></i><i></i><i></i></div><div class="sp">
+<svg viewBox="-6 -6 412 534" role="img" aria-label="Nordic Builders">
+<path class="c" style="--i:0" pathLength="1" d="M232.2 73.9 226.6 74.7 229.3 78.3 229.5 79.8 228.5 85.2 227.6 87.3 225.6 89.4 228.9 91.2 226.0 95.1 215.3 91.3 212.0 91.1 207.5 89.3 206.7 89.6 205.1 90.4 205.5 100.4 202.5 107.7 195.6 103.5 189.3 109.9 186.9 118.1 185.4 120.5 182.2 121.9 181.4 124.3 184.1 129.7 185.0 132.7 184.6 135.7 172.2 152.9 172.9 158.6 171.4 160.3 167.1 162.8 160.9 163.7 161.6 174.1 160.4 178.6 159.1 189.2 153.8 200.0 147.1 211.0 152.6 214.9 153.1 223.9 150.3 228.7 140.2 226.3 137.2 226.9 134.4 228.3 132.5 230.0 125.0 240.2 125.3 243.5 121.9 249.5 124.3 258.7 122.5 261.1 122.5 267.3 121.9 271.2 123.9 281.0 120.4 298.3 126.5 304.3 130.3 310.4 129.3 314.4 127.2 319.4 123.6 319.7 120.9 320.7 120.9 324.1 123.8 335.2 124.1 338.2 122.7 342.6 121.8 348.7 118.5 352.9 116.5 354.4 113.6 354.9 112.7 355.7 110.7 360.7 108.1 363.8 109.2 373.3 107.2 381.7 105.8 384.4 104.1 385.3 103.0 384.7 101.9 378.5 93.6 375.3 91.2 368.7 91.6 357.0 90.4 359.0 90.6 362.4 89.3 363.7 87.7 364.3 88.2 368.8 87.5 371.7 82.7 379.7 81.2 379.0 79.0 380.7 77.2 380.7 76.7 378.6 74.4 375.4 73.1 375.5 75.0 378.9 74.2 380.0 68.3 383.0 69.5 384.7 68.1 386.4 66.7 386.5 65.5 388.3 61.2 391.1 53.6 398.6 49.8 400.5 47.2 402.7 45.1 402.3 42.2 404.1 35.2 404.9 31.0 403.5 27.8 403.7 26.3 402.1 26.8 399.9 26.3 399.5 25.1 399.2 24.2 401.4 23.5 401.7 21.4 400.5 20.9 399.6 23.7 396.8 23.3 395.6 18.9 394.7 14.1 390.5 13.2 388.6 9.3 385.1 7.9 381.8 7.4 378.3 9.3 370.8 10.3 369.8 13.9 372.1 17.3 375.5 17.9 375.4 19.5 373.5 22.1 372.1 21.5 371.5 17.7 372.9 15.0 369.0 15.1 367.9 16.3 366.9 16.8 365.4 16.6 363.8 17.2 361.9 23.7 356.4 25.7 355.4 25.5 355.0 21.4 356.6 18.8 358.5 15.8 360.0 11.1 361.1 9.1 363.5 7.3 364.4 4.3 364.0 4.0 361.9 6.1 355.1 9.0 349.6 10.5 349.5 12.0 347.9 16.3 350.3 18.1 348.3 20.1 348.3 23.9 346.6 23.9 346.2 17.9 346.3 16.9 345.8 16.7 344.0 23.1 338.1 24.9 333.7 28.6 330.5 31.5 329.2 32.0 330.8 30.3 337.1 34.6 329.4 35.8 328.4 38.3 328.1 39.2 327.1 36.3 327.0 29.0 328.5 25.7 330.2 20.9 335.6 20.0 338.0 18.6 339.2 17.0 339.4 14.3 342.2 12.9 344.6 8.7 347.4 7.1 349.3 6.5 349.3 6.1 348.4 7.1 343.3 9.5 339.1 9.2 336.9 9.9 335.7 14.2 337.0 17.4 335.9 17.1 334.9 13.5 334.2 11.8 332.3 10.7 328.9 10.8 324.6 11.5 323.5 18.0 320.1 19.8 318.5 19.0 318.1 16.5 320.2 13.1 321.1 11.6 318.7 11.0 316.3 12.3 306.1 13.7 305.3 16.4 306.5 19.7 306.8 27.1 306.2 31.4 308.0 33.3 308.2 36.5 307.0 38.9 307.2 40.6 308.7 41.4 310.3 41.3 312.3 41.9 313.6 42.6 313.4 42.6 309.4 50.4 307.8 51.5 306.9 48.6 306.1 48.1 303.6 50.1 299.7 48.2 301.4 47.0 304.0 46.5 307.2 44.9 307.4 41.5 307.1 37.5 305.0 36.9 304.2 37.0 302.3 34.8 306.2 33.1 306.6 28.8 304.9 22.3 304.4 19.2 305.3 17.3 304.8 14.5 301.8 13.6 299.6 14.4 293.9 18.2 294.0 19.6 293.3 17.4 291.0 16.9 288.5 15.5 287.5 14.9 285.3 15.9 280.2 16.8 279.6 18.6 280.4 23.7 281.0 31.1 285.7 37.7 286.1 41.8 284.8 41.2 284.1 36.9 284.6 33.1 283.9 24.1 279.5 21.1 279.3 19.7 278.4 19.1 276.1 20.5 272.1 22.1 271.5 22.7 272.7 23.6 272.9 25.9 270.5 27.0 268.5 29.9 266.8 32.8 266.2 33.8 266.6 34.9 268.6 42.3 268.0 44.2 266.4 36.0 266.9 36.0 265.7 38.0 263.7 38.8 261.9 40.1 261.2 45.8 261.3 53.2 263.5 55.9 265.7 58.2 265.4 58.9 264.8 56.7 263.7 57.1 261.8 61.1 260.9 65.2 261.1 64.7 259.8 55.5 260.3 53.3 258.8 51.5 258.5 46.6 259.4 46.0 258.7 49.9 252.7 51.0 252.0 56.6 250.8 59.5 248.8 63.6 248.9 66.9 250.1 68.0 253.2 73.2 258.5 73.1 257.4 68.7 250.6 68.0 248.0 68.6 245.7 70.1 244.3 74.4 244.1 75.3 243.3 75.6 241.7 75.1 240.6 73.5 240.5 72.3 239.7 72.2 238.0 72.8 236.9 75.6 235.2 79.4 234.3 83.2 236.4 83.4 237.2 82.1 239.1 82.0 240.3 83.0 240.6 85.7 237.4 88.5 237.2 91.0 236.3 93.8 241.1 94.1 243.7 94.7 244.0 95.7 242.8 97.2 242.2 99.4 242.0 102.7 243.0 105.1 242.8 104.2 239.7 105.2 237.7 108.5 235.7 110.8 235.3 114.5 232.9 113.8 230.7 112.6 230.5 112.1 229.8 116.3 226.9 114.3 225.3 111.0 226.9 108.6 228.8 110.2 231.3 108.5 233.5 99.7 238.8 95.6 240.3 93.8 239.8 92.3 234.1 89.8 234.5 89.5 233.6 90.5 230.9 92.0 228.9 94.4 227.5 96.9 222.6 100.3 220.0 105.4 213.0 109.3 211.0 110.8 208.6 113.0 207.6 115.0 205.8 116.4 205.7 119.2 204.1 120.8 202.1 119.8 201.9 116.2 203.5 117.3 198.9 119.3 196.9 128.6 191.4 130.3 194.4 133.0 194.1 136.2 190.8 138.8 187.1 133.2 191.2 132.0 191.4 131.3 191.1 131.0 189.6 130.1 189.1 129.3 189.4 128.5 188.2 128.6 185.6 131.0 179.5 136.1 172.5 137.0 169.5 138.8 168.1 140.9 168.6 141.5 168.1 140.9 166.2 138.8 164.5 138.7 163.5 146.4 161.4 150.0 161.7 154.7 158.3 154.0 157.6 146.0 159.7 143.2 159.7 142.9 153.6 143.6 150.2 144.6 150.4 145.1 147.2 146.4 145.4 148.2 145.1 150.4 142.7 152.4 143.2 154.5 142.9 154.0 142.1 151.5 141.0 151.0 139.3 153.8 137.6 156.8 133.0 158.0 133.3 159.7 131.9 161.3 132.5 165.0 131.0 172.7 131.0 173.0 129.7 171.3 129.3 165.6 128.8 161.5 129.0 161.0 128.5 165.1 121.7 167.6 119.4 169.5 120.1 171.4 122.4 172.9 122.7 174.5 126.4 175.0 126.5 174.8 123.6 176.2 121.3 175.9 120.6 173.8 121.4 172.2 120.5 171.0 118.7 170.7 117.0 172.3 114.6 171.9 113.7 168.6 116.1 166.4 116.7 165.6 116.3 165.9 112.2 169.0 107.7 170.0 107.3 171.6 107.6 173.1 109.0 175.7 108.2 175.5 106.9 172.6 106.4 171.9 105.4 172.2 104.4 174.2 103.4 176.3 101.5 178.5 101.0 180.4 99.6 181.0 100.5 181.6 105.8 183.1 110.1 183.8 110.3 183.2 106.6 184.8 103.9 183.9 103.5 183.2 102.3 182.3 98.0 182.7 96.9 184.8 94.8 187.5 94.3 191.3 95.9 198.2 93.6 198.4 93.0 196.7 91.9 194.1 92.6 187.1 92.4 186.3 90.4 187.1 88.6 190.5 85.7 193.3 85.4 196.2 82.2 197.3 79.8 197.9 76.0 199.6 73.0 204.1 71.2 203.7 66.1 205.6 61.6 206.9 62.5 208.1 64.8 209.9 66.0 212.3 66.2 212.9 65.6 209.6 62.6 209.4 60.9 210.1 60.0 212.4 59.8 213.5 58.6 213.9 55.6 215.5 52.9 220.7 50.9 221.1 51.6 220.7 62.6 221.7 60.1 223.6 50.2 224.7 48.4 227.3 46.3 228.1 48.7 228.0 56.4 225.4 65.2 226.9 63.9 229.8 58.6 232.5 59.1 230.4 55.7 230.0 53.9 229.9 49.1 230.6 47.1 234.3 46.9 235.0 47.7 236.4 47.6 237.1 44.0 239.0 43.6 244.8 49.3 245.2 48.6 243.9 43.5 242.8 41.7 240.7 40.9 238.3 38.7 237.7 37.0 239.5 36.1 242.2 36.8 244.2 34.7 244.9 35.2 246.6 34.0 247.7 35.3 248.3 34.9 248.6 33.0 251.2 31.7 254.1 33.5 255.8 39.6 258.4 42.7 259.5 42.9 259.8 41.7 258.3 39.2 258.9 34.8 261.3 30.0 263.5 27.3 264.9 27.0 266.8 21.3 268.0 20.0 267.7 18.7 266.2 18.1 265.9 16.4 269.3 10.7 270.3 10.4 276.0 14.7 276.6 14.5 277.5 12.5 280.4 13.4 281.4 14.9 278.8 19.7 277.0 25.5 277.0 30.5 275.8 33.9 276.0 36.2 276.8 37.2 278.5 36.1 280.2 32.9 280.3 29.7 288.2 11.0 289.6 10.0 290.8 12.4 290.8 15.9 290.0 18.2 291.0 19.1 291.5 26.0 295.1 22.3 295.9 15.0 296.9 13.1 299.2 12.7 299.2 12.0 295.9 10.0 295.4 8.9 298.2 4.0 300.6 4.6 303.9 4.6 306.8 6.2 307.3 9.3 307.0 10.8 303.8 14.6 303.5 15.9 304.6 16.1 306.5 14.6 307.3 15.6 307.2 18.4 308.9 28.3 309.0 22.3 310.0 20.3 310.2 12.2 311.8 8.7 314.5 8.3 315.9 9.1 318.3 11.6 320.9 12.0 322.3 13.5 322.9 13.6 324.2 11.7 325.2 11.2 327.5 13.3 327.7 15.7 329.8 15.2 331.7 15.5 335.9 18.4 337.0 22.2 332.7 25.4 331.1 28.0 327.8 29.6 315.6 30.3 316.2 31.9 325.2 33.8 325.9 34.7 326.8 39.6 328.8 40.9 330.8 40.2 331.9 40.6 332.5 39.5 332.1 36.6 332.6 35.9 333.9 36.5 335.5 39.7 335.6 37.4 339.7 36.9 341.5 42.1 341.3 44.2 338.8 44.9 334.0 42.8 333.3 43.0 334.2 45.5 333.8 49.1 331.6 51.7 327.2 54.5 326.2 61.8 324.3 63.6 322.3 61.0 322.1 59.2 325.5 49.4 322.2 43.8 313.7 40.6 309.0 36.8 306.8 34.4 305.3 34.6 303.8 35.5 299.7 40.3 297.5 40.0 293.8 40.5 289.1 49.7 288.1 61.2 289.2 70.1 287.7 73.5 285.4 74.5 284.4 75.9 283.3 81.7 281.9 83.2 280.2 83.0 278.9 81.8 274.5 80.4 270.5 78.2 268.9 78.1 267.5 81.1 263.4 83.5 261.4 83.9 260.5 82.9 252.9 82.2 251.3 78.2 242.4 66.0 238.8 66.2 236.7 68.2 237.7 72.2 237.1 73.5 235.1 72.7 232.7 72.9ZM11.8 304.5 10.4 304.7 9.4 304.2 10.4 301.3 11.0 301.0 11.8 300.9 12.4 302.6ZM9.3 328.7 8.7 332.3 7.4 331.8 7.0 329.3 7.5 327.3 7.5 325.0 8.7 324.0ZM330.1 38.5 328.2 39.7 327.9 39.0 328.1 35.4 328.9 35.4 330.8 37.0ZM127.2 177.4 126.3 178.3 124.7 177.9 125.2 175.4 126.2 174.8 127.5 175.1 127.8 175.8ZM74.4 233.0 72.8 232.9 71.9 232.0 78.1 230.1 78.5 229.3 79.0 229.3 79.4 230.4 78.8 232.4ZM67.9 242.5 65.1 241.6 64.2 240.5 64.1 239.6 66.2 238.7 68.1 238.3 68.8 239.7 68.6 241.6ZM257.6 17.6 257.3 19.5 254.5 24.7 252.2 26.5 250.4 26.1 249.5 27.5 248.2 27.8 245.3 26.4 243.3 23.6 247.0 23.4 247.5 21.9 249.1 22.0 252.0 20.8 253.1 21.2 255.2 17.8 256.0 17.9 257.1 16.9ZM278.0 5.4 281.7 6.0 283.4 8.0 284.0 7.7 284.1 9.0 280.8 10.5 278.7 10.8 277.5 9.2 275.7 8.9 276.5 6.9ZM260.3 25.5 260.8 28.1 258.1 32.3 258.3 32.8 256.5 34.0 255.8 33.6 255.4 31.2 254.6 32.0 253.6 31.1 253.7 29.3 254.4 27.9 255.7 27.0 256.7 27.2 259.4 23.5ZM264.4 24.5 262.6 25.9 260.7 24.0 260.5 20.2 261.3 19.3 264.7 21.9ZM155.8 97.7 156.4 98.3 158.6 98.5 157.4 100.2 155.8 100.7 154.4 102.6 152.2 102.8 151.0 104.1 150.3 103.1 150.0 103.8 149.8 105.0 147.8 105.7 147.7 102.8 149.0 100.7 150.5 100.6 151.9 98.0 153.7 97.4ZM144.6 109.2 142.8 110.7 144.7 104.8 146.1 103.2 146.7 103.9 146.2 106.7ZM171.8 77.6 173.7 82.5 173.1 85.9 171.6 87.6 167.9 87.6 166.3 85.6 163.7 86.8 162.4 85.8 162.1 84.3 163.6 82.5 164.3 81.1 167.1 82.1 168.0 78.4 169.8 79.0 169.9 75.8 170.9 75.7ZM221.0 38.4 222.5 38.8 224.5 40.9 224.6 41.7 222.6 42.8 221.3 42.6 219.4 38.4 219.2 37.0 220.0 36.7ZM231.9 41.7 230.5 42.8 229.3 42.1 228.6 42.3 227.9 41.0 228.7 38.4 230.3 37.5 232.1 38.2ZM215.8 43.2 216.8 44.8 218.4 43.6 219.6 44.5 219.5 45.9 218.0 47.9 216.9 50.6 215.5 51.3 214.8 51.0 213.4 52.6 211.4 56.3 211.2 58.1 205.7 59.6 204.1 59.0 203.4 57.6 203.6 56.9 205.2 56.6 205.2 55.3 207.0 52.1 208.1 52.4 209.3 51.1 209.9 52.0 209.9 48.7 211.9 45.0 212.8 43.9 213.6 44.1 213.6 40.2 214.3 37.8 215.1 37.6ZM134.8 169.4 133.7 169.4 134.5 167.0 136.7 166.2 138.0 166.2 138.4 166.9ZM133.9 165.0 132.8 165.1 134.8 160.6 135.7 159.9 136.8 161.0 136.7 162.7 136.0 164.2ZM115.6 200.0 114.9 200.8 113.4 200.0 110.3 200.3 109.2 199.3 110.3 197.8 113.2 196.3 114.6 196.5 115.9 198.8ZM197.3 57.8 198.6 59.6 200.3 58.9 201.9 60.5 202.8 60.6 203.6 63.9 202.2 66.0 202.4 70.0 198.1 71.2 197.2 70.1 193.6 75.3 192.8 75.7 192.7 74.7 191.4 74.0 189.7 73.9 190.1 72.6 191.5 71.9 191.8 65.0 192.7 63.9 195.8 64.4 195.9 62.7 194.4 61.5 194.6 60.7 196.8 59.8ZM177.7 89.4 179.5 86.7 181.2 85.8 182.3 80.9 184.3 79.8 186.0 82.1 186.7 84.7 186.4 87.3 182.7 90.2 180.1 94.3 179.4 94.7 177.6 94.0 176.7 95.7 173.9 96.9 172.7 96.5 172.8 94.9 172.1 95.0 171.0 96.9 169.2 97.7 168.0 96.9 164.4 100.2 161.1 100.6 160.1 100.2 160.2 98.2 164.1 93.9 170.0 92.9 173.8 87.6 174.8 81.9 175.7 79.8 175.3 78.6 174.4 78.3 174.9 74.6 177.9 70.8 179.6 67.5 180.4 66.8 181.3 66.8 182.2 67.7 182.1 69.4 180.6 72.6 178.6 75.2 179.6 78.8 179.7 84.2Z"/>
+<path class="c" style="--i:1" pathLength="1" d="M226.2 421.3 224.9 422.1 224.2 424.3 222.0 425.5 221.8 432.4 223.9 435.0 221.8 436.2 220.5 439.9 216.8 442.5 215.3 444.9 214.6 448.3 213.1 449.8 211.3 450.1 212.3 447.3 213.6 445.0 212.3 443.5 210.5 439.2 211.2 437.1 210.8 430.4 217.3 421.7 220.4 420.6 221.8 421.5 222.3 419.4 223.3 418.9ZM183.7 469.9 182.8 471.5 182.0 471.4 181.5 469.2 181.7 461.2 185.5 451.6 187.2 450.9 191.8 437.9 192.3 437.1 193.8 437.9 192.7 439.1 192.8 441.4 189.8 448.3 189.1 452.8 188.0 453.9ZM102.0 380.7 103.0 384.7 104.1 385.3 105.8 384.4 107.2 381.7 109.2 373.3 108.1 363.8 110.7 360.7 112.7 355.7 113.6 354.9 116.5 354.4 118.5 352.9 121.8 348.7 122.7 342.6 124.1 338.2 123.8 335.2 120.9 324.1 120.9 320.7 123.6 319.7 127.2 319.4 129.3 314.4 130.3 310.4 126.5 304.3 120.4 298.3 123.9 281.0 121.9 271.2 122.5 267.3 122.5 261.1 124.3 258.7 121.9 249.5 125.3 243.5 125.0 240.2 132.5 230.0 134.4 228.3 137.2 226.9 140.2 226.3 150.3 228.7 151.9 226.3 153.1 223.9 152.6 214.9 147.1 211.0 153.8 200.0 159.1 189.2 160.4 178.6 161.6 174.1 160.9 163.7 167.1 162.8 171.4 160.3 172.9 158.6 172.2 152.9 184.6 135.7 185.0 132.7 184.1 129.7 181.4 124.3 182.2 121.9 185.4 120.5 186.9 118.1 189.3 109.9 195.6 103.5 202.5 107.7 205.5 100.4 205.1 90.4 207.5 89.3 212.0 91.1 215.3 91.3 226.0 95.1 228.9 91.2 225.6 89.4 227.6 87.3 228.5 85.2 229.5 79.8 229.3 78.3 226.6 74.7 232.2 73.9 235.3 75.5 235.7 77.7 238.9 79.9 242.3 83.9 248.8 88.7 259.0 92.5 262.1 95.7 263.4 99.2 265.0 99.3 267.2 102.6 269.3 104.3 268.0 106.9 268.5 112.4 269.3 114.8 268.8 119.6 272.2 120.4 273.0 123.3 271.5 126.3 272.1 129.5 272.7 131.4 276.5 136.8 277.4 138.8 276.6 142.2 276.7 146.2 274.9 149.3 274.9 152.4 275.7 156.3 276.5 158.1 278.6 159.3 280.0 161.8 282.9 169.4 279.7 170.5 277.0 169.3 275.8 170.2 271.2 171.2 269.8 172.9 267.3 171.5 264.9 169.1 263.5 171.2 262.5 171.7 261.4 170.0 260.5 169.7 259.4 173.3 259.4 178.1 257.2 177.8 258.1 179.6 257.4 180.3 255.2 180.4 255.8 182.3 255.0 183.8 251.0 184.5 250.5 186.1 251.8 187.9 251.9 189.0 251.3 189.2 249.6 187.3 249.2 187.5 251.1 190.8 251.7 193.3 247.3 201.2 246.6 203.4 248.7 205.9 250.6 211.4 252.5 213.7 251.9 216.3 246.3 223.0 243.4 232.7 242.3 234.1 239.3 235.9 236.1 239.5 232.2 241.3 230.4 243.6 229.7 246.0 228.8 246.2 226.6 244.7 226.6 247.3 224.6 245.7 223.1 249.8 220.4 253.3 217.3 252.8 217.0 253.4 217.9 254.3 214.4 255.3 213.4 258.9 210.8 259.9 210.4 261.0 213.1 261.2 212.6 264.1 209.6 265.6 208.5 267.5 207.1 267.5 207.4 266.1 205.4 266.2 204.7 264.5 204.3 265.0 204.5 266.3 205.7 269.7 204.8 271.6 206.7 273.4 205.4 274.1 203.8 276.5 202.2 276.6 201.1 278.1 200.0 278.1 197.7 276.3 197.3 277.8 198.0 281.7 199.6 283.9 201.0 284.9 199.2 287.0 197.3 296.3 198.7 302.0 196.8 301.8 194.7 300.7 195.0 302.8 193.8 305.4 194.3 309.0 193.9 311.4 194.8 313.5 194.3 314.6 194.9 324.8 196.1 329.1 195.6 332.6 197.3 334.4 200.3 334.3 201.9 337.7 203.2 337.6 206.4 335.9 207.4 338.4 209.7 341.5 211.1 343.0 213.4 343.7 215.9 346.2 215.6 349.4 216.7 350.4 219.6 351.5 220.6 353.2 223.0 359.3 222.7 361.5 212.0 371.7 211.1 372.3 210.3 372.0 207.2 374.2 207.4 375.2 209.8 375.5 212.0 373.9 214.0 373.8 215.8 372.5 216.6 373.0 217.5 375.0 215.7 376.2 214.4 376.3 213.7 379.7 212.4 381.9 209.4 383.4 205.2 386.8 204.1 386.5 202.6 388.1 199.2 389.9 197.4 392.4 193.5 394.5 191.5 396.3 180.8 396.0 179.1 396.8 180.8 397.0 181.9 397.9 183.4 397.5 188.4 398.4 190.6 401.4 186.2 403.1 188.1 410.0 186.9 411.7 186.8 419.3 185.2 419.4 184.4 422.5 185.0 424.1 185.2 430.1 186.0 432.2 185.6 434.4 183.0 439.6 183.9 445.7 180.7 456.9 178.4 460.6 174.5 471.9 173.1 473.6 171.5 474.9 168.0 472.9 162.8 473.9 158.0 473.1 153.4 473.3 152.2 474.1 152.8 477.3 151.0 477.7 149.4 476.7 146.6 478.8 144.0 481.5 143.1 483.2 142.8 486.4 145.0 492.7 141.9 496.7 140.2 496.8 135.4 495.5 126.7 497.6 119.1 495.1 120.2 493.0 121.3 484.7 120.8 482.9 119.1 480.4 115.4 472.2 113.6 467.3 117.6 469.3 119.2 468.5 117.1 462.9 120.6 462.7 121.7 460.8 121.3 457.6 118.6 456.0 116.4 450.9 114.0 448.1 110.2 437.9 109.0 430.9 107.4 431.4 106.6 423.4 104.3 422.1 104.4 414.1 102.0 413.0 100.6 409.2 100.9 402.3 99.4 400.9 98.0 401.2 98.6 397.9 98.7 385.7 98.1 381.8 99.0 379.1 100.7 379.0ZM227.5 418.5 227.3 420.5 226.4 420.4 225.6 419.0 227.1 416.7 230.3 417.2ZM214.5 384.4 213.5 384.6 214.2 382.5 215.6 382.0ZM217.1 370.6 216.7 371.6 216.3 370.4 216.6 368.8 217.4 368.2 218.6 368.9Z"/>
+<path class="c" style="--i:2" pathLength="1" d="M282.9 169.4 280.0 161.8 278.6 159.3 276.5 158.1 275.7 156.3 274.9 152.4 274.9 149.3 276.7 146.2 276.6 142.2 277.4 138.8 276.5 136.8 272.7 131.4 272.1 129.5 271.5 126.3 273.0 123.3 272.2 120.4 268.8 119.6 269.3 114.8 268.5 112.4 268.0 106.9 269.3 104.3 267.2 102.6 265.0 99.3 263.4 99.2 262.1 95.7 259.0 92.5 248.8 88.7 242.3 83.9 238.9 79.9 235.7 77.7 235.3 75.5 232.2 73.9 232.7 72.9 235.1 72.7 237.1 73.5 237.7 72.2 236.7 68.2 238.8 66.2 242.4 66.0 251.3 78.2 252.9 82.2 260.5 82.9 261.4 83.9 263.4 83.5 267.5 81.1 268.9 78.1 270.5 78.2 274.5 80.4 278.9 81.8 280.2 83.0 281.9 83.2 283.3 81.7 284.4 75.9 285.4 74.5 287.7 73.5 289.2 70.1 288.1 61.2 289.1 49.7 291.6 45.3 293.3 41.0 295.4 40.1 299.7 40.3 303.8 35.5 305.3 34.6 306.8 34.4 309.0 36.8 313.7 40.6 322.2 43.8 325.5 49.4 322.1 59.2 322.3 61.0 324.3 63.6 319.0 68.2 319.6 69.1 322.4 68.8 323.3 69.5 323.5 71.6 321.8 79.2 322.0 80.7 326.2 89.3 334.4 91.7 337.3 95.4 344.2 102.2 344.5 106.0 339.2 121.1 338.0 125.2 338.3 127.6 345.3 137.6 349.3 144.9 353.4 150.0 357.6 158.7 358.4 161.9 355.8 163.0 354.0 164.5 355.7 165.9 355.1 169.1 355.8 173.2 355.0 176.2 355.4 176.9 357.8 177.0 358.4 178.8 358.4 180.0 356.4 182.5 356.4 183.7 358.7 188.2 360.0 189.2 364.0 189.7 364.6 190.6 365.3 193.2 364.2 196.2 364.4 197.2 367.0 201.7 371.2 203.5 373.4 205.7 374.4 211.1 371.9 218.5 369.5 220.8 370.5 222.4 376.6 227.1 389.0 233.8 395.2 240.6 396.0 242.6 394.8 253.0 393.9 255.9 384.9 274.1 378.7 288.7 373.8 297.7 363.5 312.0 356.3 324.5 354.6 326.0 352.4 326.6 351.6 327.5 347.3 325.7 345.5 326.6 343.9 328.5 340.5 329.5 337.8 331.2 337.3 329.5 338.0 325.4 337.9 324.5 337.4 324.6 336.4 329.7 335.4 331.2 332.9 332.1 330.0 330.4 328.8 330.5 330.6 334.4 329.2 334.5 326.6 337.3 326.0 337.4 324.8 335.5 322.0 338.1 319.2 338.8 317.7 340.7 309.5 344.2 308.4 346.5 307.4 347.4 305.7 346.9 296.4 350.3 292.3 350.0 288.4 354.8 286.0 355.9 285.0 355.7 288.1 350.8 288.1 349.3 286.3 348.7 284.8 347.2 283.2 343.8 282.4 343.7 281.7 348.1 279.6 349.8 276.7 350.0 276.2 348.2 276.5 346.4 276.1 346.1 276.4 344.7 277.8 344.5 278.1 343.7 278.1 342.9 276.9 342.7 276.8 342.2 277.7 339.0 272.6 338.7 267.4 336.1 266.2 336.0 265.2 333.3 264.1 333.7 262.4 335.4 259.6 333.6 257.7 322.2 257.8 319.3 259.1 315.7 259.3 312.3 258.8 306.0 259.7 305.9 258.5 303.9 259.9 303.3 260.0 302.5 256.1 292.7 254.0 290.5 255.0 283.2 254.7 281.5 254.3 279.5 251.9 277.5 250.6 271.0 250.9 267.4 254.9 260.6 254.9 258.0 257.5 257.6 256.1 255.4 255.6 252.6 259.1 251.3 260.5 252.1 263.5 250.8 266.1 248.5 264.8 244.7 265.1 244.1 266.2 244.4 265.6 242.6 266.8 242.9 268.3 240.0 268.2 237.9 271.2 236.5 274.3 232.0 277.3 229.4 280.2 224.8 281.6 224.5 282.1 221.5 285.2 216.8 286.2 213.3 289.1 208.9 291.6 201.7 291.8 199.7 293.1 199.4 294.1 197.8 296.5 196.6 299.1 196.5 300.2 197.1 301.1 196.7 300.8 195.0 300.0 194.1 300.4 193.0 301.6 192.1 300.8 189.3 299.6 188.2 299.4 177.7 297.7 175.8 292.2 172.9 290.1 172.9 288.5 170.3 288.8 167.1 286.2 169.8 284.0 169.1ZM268.7 341.0 267.6 341.3 265.9 339.8 265.7 339.3 266.3 338.9 265.9 337.1 267.2 338.0 267.9 339.1 267.3 339.4ZM250.9 251.8 251.1 252.4 252.9 251.0 253.8 251.4 253.8 252.9 253.1 252.7 252.5 253.6 251.6 254.5 250.1 253.1 249.0 250.8 251.1 250.6ZM271.4 339.8 273.4 340.4 274.2 340.0 275.3 341.6 273.8 342.8 273.8 344.1 274.8 345.9 273.2 346.1 272.0 343.9 270.1 342.5 270.7 340.3ZM260.0 335.7 259.9 337.1 257.8 337.4 256.2 333.6 257.0 332.5 257.5 333.8ZM266.7 347.3 265.2 348.5 264.6 348.3 264.7 346.5 265.5 345.6 267.1 345.4ZM263.6 348.6 262.3 349.0 261.4 348.1 262.6 346.6 263.6 346.7ZM294.9 193.4 293.0 194.7 291.4 194.2 291.1 192.2 292.0 191.2 293.7 190.6 296.6 191.8 295.3 192.3Z"/>
+<path class="c" style="--i:3" pathLength="1" d="M114.3 483.1 113.6 487.1 109.5 489.0 108.0 490.4 107.4 492.6 108.4 494.3 110.3 495.3 110.6 498.5 108.8 499.9 104.6 501.1 103.1 512.6 99.7 513.7 97.8 509.1 96.9 500.5 92.6 499.3 90.4 499.5 88.7 495.4 89.4 491.2 88.5 489.0 88.6 486.9 87.8 486.0 86.7 485.4 86.4 483.0 87.7 482.5 90.7 483.0 92.5 482.5 95.2 478.8 95.6 476.8 98.2 476.6 99.3 478.2 98.8 483.7 101.0 484.9 103.1 481.0 103.5 478.9 102.5 476.6 108.9 472.4 110.7 472.4 115.0 474.4 115.5 475.5 113.8 478.9ZM61.9 508.5 59.8 507.4 54.7 508.3 53.2 508.1 52.1 506.9 47.3 504.7 43.2 503.9 43.1 499.5 42.3 496.6 44.1 496.2 44.1 487.9 36.3 481.2 39.1 469.6 38.3 464.5 40.9 450.2 43.0 450.1 47.3 452.5 48.1 454.0 49.1 454.7 50.1 453.3 50.7 450.8 53.6 447.8 56.9 446.3 58.8 449.4 60.8 440.0 58.5 438.7 56.4 439.3 51.7 447.9 48.7 447.9 46.3 449.1 43.3 445.9 44.0 442.9 46.8 439.1 50.6 435.6 53.8 436.0 57.7 435.1 62.0 435.9 64.4 435.3 66.6 433.7 71.8 426.6 74.6 423.6 79.6 423.0 84.5 419.8 85.8 419.9 82.9 423.4 82.5 425.0 83.7 428.7 82.9 435.0 78.3 442.2 77.0 453.9 78.5 456.2 80.2 457.4 86.3 457.9 87.5 460.5 85.8 464.9 83.9 466.5 81.5 467.5 80.1 467.4 78.4 464.8 77.4 465.5 76.3 466.7 72.9 477.2 72.5 477.5 71.6 476.8 70.1 476.6 68.0 477.4 69.9 480.1 69.3 480.9 67.5 481.6 61.5 487.6 62.1 494.8 61.4 496.6 58.7 499.1 57.5 501.4 59.6 501.6 61.6 503.0 62.2 504.1 61.6 505.3ZM80.2 485.9 82.5 495.1 81.7 496.6 82.0 498.7 81.3 500.9 78.3 503.1 75.0 502.9 67.4 498.5 67.1 497.2 65.7 492.3 66.3 487.4 74.0 485.3 76.2 487.1 77.7 487.3ZM90.9 509.3 94.0 511.5 96.1 511.5 97.5 512.4 97.7 516.4 96.1 517.1 94.4 516.7 92.0 517.5 84.8 512.4 85.7 507.3 89.3 507.2ZM79.4 512.6 78.6 512.7 77.7 509.3 82.4 503.5 83.9 500.3 84.3 500.4 83.6 503.3ZM112.3 508.5 111.6 509.0 108.9 508.4 105.6 510.4 104.5 509.6 105.4 507.8 106.5 507.3 107.6 505.1 108.2 505.9 111.0 506.8ZM115.6 489.1 113.5 490.2 113.1 488.3 114.0 487.3 115.0 486.5ZM75.2 509.2 74.0 509.4 72.7 508.6 70.7 505.8 70.5 505.2 71.6 505.7 75.6 508.9ZM67.8 507.3 65.9 507.5 65.1 506.7 63.3 506.2 63.4 501.1 67.0 504.0ZM80.1 480.4 79.7 481.0 78.7 480.3 79.3 476.5 79.0 474.8 79.6 473.9 81.3 477.6ZM91.8 435.6 91.0 436.2 88.8 435.0 90.0 433.7 92.6 433.2 94.0 433.5ZM157.7 509.0 157.0 509.5 154.1 508.5 150.5 506.2 151.3 502.0 152.2 500.2 158.6 505.1 158.6 506.9Z"/>
+</svg>
+<div class="nm">NORDIC <b>BUILDERS</b></div>
+</div></div>
+<script>/* The studio splash is run from the page itself and starts at once, every time the game is opened, while the game
+   is still downloading. The game's start-up does not wait for it but goes on underneath. The whole drawing plays and
+   the splash fades after 3.6 s; the loading screen under it then shows how far the game has come. A click or a key
+   skips it. */
+(function () {
+  var nb = document.getElementById('nb'); if (!nb) return;
+  var rm = matchMedia('(prefers-reduced-motion: reduce)').matches, t0 = 0, ready = false, out = false, drawn;
+  window.__nbDrawn = new Promise(function (r) { drawn = r; });
+  function done() {
+    if (out) return; out = true; drawn();
+    window.__nbOut = true; try { window.dispatchEvent(new Event('nb-done')); } catch (e) {}   // the game may go on (a first visit rides at once)
+    nb.classList.add('out'); removeEventListener('keydown', key, true); setTimeout(function () { nb.remove(); }, 700);
+  }
+  function key(e) { if (e.ctrlKey || e.metaKey || e.altKey || /^F\d+$/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); done(); }
+  function fadeWhenDue() { if (out) return; setTimeout(done, Math.max(0, (rm ? 1200 : 3600) - (performance.now() - t0))); }
+  addEventListener('keydown', key, true); nb.addEventListener('pointerdown', function (e) { e.preventDefault(); done(); });
+  // the game calls this when its menu is ready (or when it cannot start)
+  window.__nbReady = function () { ready = true; if (t0) fadeWhenDue(); };
+  var started = false;
+  window.__nbStart = function () {
+    if (started) return; started = true;
+    requestAnimationFrame(function () { requestAnimationFrame(function () {
+      nb.classList.remove('wait'); t0 = window.__nbT0 = performance.now();
+      // the map is drawn 2.3 s in; one more frame shows it whole before the game may take over the page
+      setTimeout(function () { requestAnimationFrame(function () { requestAnimationFrame(function () { drawn(); }); }); }, rm ? 100 : 2400);
+      fadeWhenDue();
+    }); });
+  };
+  window.__nbStart();
+  setTimeout(done, 25000);              // and one that never answers does not keep it on screen
+})();
+</script>
+
+<canvas id="gl" aria-hidden="true"></canvas>
+<!-- The loading screen: daylight pictures from the game itself, one after another if loading takes a while, and in
+     the snow at the bottom left a tip and how far the game has come. It is in the page, so it shows at once. -->
+<div class="boot-cover" id="bootCover" aria-live="polite">
+  <div class="bc-pic" data-src="load-1.webp"></div>
+  <div class="bc-pic" data-src="load-2.webp"></div>
+  <div class="bc-pic" data-src="load-3.webp"></div>
+  <div class="bc-haze" aria-hidden="true"></div>
+  <div class="bc-mark" aria-hidden="true"><svg viewBox="0 0 34 34"><path d="M2.5 27.5 L13 9.5 L18.8 18.2 L22.8 13 L31.5 27.5 Z" fill="#fff"/></svg>Ski Rider</div>
+  <div class="bc-info">
+    <p class="bc-tip" id="bcTip"></p>
+    <div class="bc-load" role="status"><span>Loading</span><b id="bcPct">0%</b></div>
+    <span class="bc-bar" aria-hidden="true"><i id="bcBar"></i></span>
+  </div>
+</div>
+<script>/* The loading screen. The first picture shows at once; every 20 s that loading still goes on, the next one fades
+   in. A new tip comes every 7 s. The download of the game gives the first 60 % of the count, its start-up the rest.
+   PL_SPLIT is filled in by build.js for the CrazyGames version, which downloads game.js itself to count it. */
+(function () {
+  var PL_SPLIT = {"bytes":882859,"assets":{"crowd":"asset-crowd.js","bear":"asset-bear.js","rider":"asset-rider.js"}};
+  var cover = document.getElementById('bootCover'), pics = [].slice.call(cover.querySelectorAll('.bc-pic')), pct = document.getElementById('bcPct'), bar = document.getElementById('bcBar');
+  var shown = 0, target = 0.02, creepTo = 0.5, over = false, t0 = Date.now();
+  // pictures: the first one now; the next one a while before it is due, so it is there when its turn comes
+  var loaded = [];
+  function loadPic(i, then) {
+    if (loaded[i]) { if (then) then(); return; }
+    var img = new Image(); img.onload = function () { loaded[i] = true; pics[i].style.backgroundImage = 'url("' + img.src + '")'; if (then) then(); }; img.src = pics[i].getAttribute('data-src');
+  }
+  var cur = -1;
+  function show(i) { loadPic(i, function () { if (over) return; pics.forEach(function (p, k) { p.classList.toggle('on', k === i); }); cur = i; }); }
+  show(0);
+  var picTimer = setInterval(function () { if (over) return; var next = (cur + 1) % pics.length; show(next); loadPic((next + 1) % pics.length); }, 20000);
+  setTimeout(function () { if (!over) loadPic(1); }, 12000);
+  // tips
+  var TIPS = ['Hold Jump before a kicker and let go at the lip for the biggest air.', 'Land tricks one after another to build a combo.', 'Spell the word of the day in Endless to win a present.', 'Three new daily missions come every day.', 'Win in Ranked to earn racer suits.', 'Every new level unlocks a suit or an extra.', 'Come back every day: the daily reward grows with your streak.', 'Grab in the air for extra points, and land straight.'];
+  var tip = document.getElementById('bcTip'), ti = Math.floor(Math.random() * TIPS.length);
+  tip.textContent = TIPS[ti];
+  var tipTimer = setInterval(function () { tip.classList.add('fade'); setTimeout(function () { ti = (ti + 1) % TIPS.length; tip.textContent = TIPS[ti]; tip.classList.remove('fade'); }, 450); }, 7000);
+  function draw() {
+    if (over) return;
+    if (target < creepTo) target = Math.min(creepTo, target + 0.0006);   // a slow creep while nothing reports, so it never looks stuck
+    shown += (target - shown) * 0.1;
+    var f = Math.max(0, Math.min(1, shown));
+    pct.textContent = Math.round(f * 100) + '%'; bar.style.width = (f * 100).toFixed(1) + '%';
+    requestAnimationFrame(draw);
+  }
+  requestAnimationFrame(draw);
+  window.__plBoot = {
+    step: function (f) { target = Math.max(target, 0.6 + 0.4 * f); creepTo = Math.max(creepTo, Math.min(0.98, target + 0.06)); },
+    done: function () { target = 1; shown = 1; pct.textContent = '100%'; bar.style.width = '100%'; setTimeout(function () { over = true; clearInterval(tipTimer); clearInterval(picTimer); cover.classList.add('gone'); }, 800); }
+  };
+  window.__plAssets = {};
+  if (!PL_SPLIT) { target = 0.6; creepTo = 0.66; return; }   // the game is in this page already
+  // the three-file version: fetch game.js with a running count, then the model files one after another
+  var waiting = {}, gotGame = false;
+  Object.keys(PL_SPLIT.assets).forEach(function (k) { window.__plAssets[k] = new Promise(function (r) { waiting[k] = r; }); });
+  // the model files are fetched when the game asks (__plAssetsGo): once the tutorial or the menu is up, so that they
+  // never hold back the start. (After 25 s they come anyway.)
+  var assetsStarted = false;
+  function assetsInTurn() {
+    if (assetsStarted) return; assetsStarted = true;
+    var keys = ['crowd', 'rider', 'bear'], i = 0;   // the bear is only for Endless, so the detailed rider comes before it
+    (function next() {
+      if (i >= keys.length) return; var k = keys[i++], s = document.createElement('script');
+      s.src = PL_SPLIT.assets[k]; s.async = true; s.onload = s.onerror = function () { waiting[k](); next(); };
+      document.body.appendChild(s);
+    })();
+  }
+  function runGame(src, fromBlob) {
+    var s = document.createElement('script'); s.src = src;
+    s.onload = function () { if (gotGame) return; gotGame = true; target = Math.max(target, 0.6); window.__plAssetsGo = assetsInTurn; setTimeout(assetsInTurn, 25000); };
+    s.onerror = function () { if (fromBlob) runGame('game.js', false); };
+    document.body.appendChild(s);
+  }
+  try {
+    fetch('game.js').then(function (res) {
+      if (!res.ok || !res.body || !res.body.getReader) throw new Error('no stream');
+      var rd = res.body.getReader(), parts = [], got = 0;
+      return (function pump() {
+        return rd.read().then(function (x) {
+          if (x.done) return new Blob(parts, { type: 'text/javascript' });
+          parts.push(x.value); got += x.value.length; target = Math.max(target, 0.6 * Math.min(1, got / PL_SPLIT.bytes)); creepTo = Math.max(creepTo, target);
+          return pump();
+        });
+      })();
+    }).then(function (blob) { runGame(URL.createObjectURL(blob), true); }, function () { runGame('game.js', false); });
+  } catch (e) { runGame('game.js', false); }
+})();
+</script>
+
+<header class="topbar">
+  <div class="brand">
+    <svg viewBox="0 0 34 34" aria-hidden="true"><defs><linearGradient id="lensG" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#ffffff"/><stop offset=".5" stop-color="#d9d9d7"/><stop offset="1" stop-color="#9d9d9b"/></linearGradient></defs><path d="M2.5 27.5 L13 9.5 L18.8 18.2 L22.8 13 L31.5 27.5 Z" fill="#f2f7fa"/><path d="M13 9.5 L15.6 13.4 L13.4 12.4 L11.2 13.6 Z" fill="#c9dbe4"/><path d="M5 24 C12 20,20 26,30 20" fill="none" stroke="url(#lensG)" stroke-width="3.2" stroke-linecap="round"/></svg>
+    <span>Ski Rider</span>
+  </div>
+  <nav class="nav" aria-label="Main menu">
+    <button data-nav="lobby" aria-label="Play" title="Play" aria-current="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 L10 7 L14 13 L16.5 10 L21 19 Z"/></svg><span class="nav-text">Play</span></button>
+    <button data-nav="friends" aria-label="Friends" title="Friends"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.4"/><path d="M2.8 19.5 C3.6 15.6 6 14 9 14 C12 14 14.4 15.6 15.2 19.5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.2 14.2 C18.8 14 20.8 15.4 21.4 18.6"/></svg><span class="nav-text">Friends</span><i class="nav-badge" id="friendsBadge" hidden></i></button>
+    <button data-nav="locker" aria-label="Locker" title="Locker"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M8 4 L4 7 L6 11 L8 10 V20 H16 V10 L18 11 L20 7 L16 4 C15 6 9 6 8 4 Z"/></svg><span class="nav-text">Locker</span></button>
+    <button data-nav="shop" aria-label="Shop" title="Shop"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9 H20 L18.6 19.5 H5.4 Z"/><path d="M8.5 9 V7 A3.5 3.5 0 0 1 15.5 7 V9"/></svg><span class="nav-text">Shop</span></button>
+    <button data-nav="records" aria-label="Records" title="Records"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M7 4 H17 V9 A5 5 0 0 1 7 9 Z"/><path d="M12 14 V18 M8 20 H16 M7 6 H4 A3 3 0 0 0 7 10 M17 6 H20 A3 3 0 0 1 17 10"/></svg><span class="nav-text">Records</span></button>
+    <button data-nav="settings" aria-label="Settings" title="Settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7 H14 M18 7 H20 M4 17 H8 M12 17 H20"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span class="nav-text">Settings</span></button>
+    <button data-nav="controls" aria-label="Controls" title="Controls"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10 H7 M10 10 H11 M14 10 H15 M18 10 H18.5 M7 14 H17"/></svg><span class="nav-text">Controls</span></button>
+  </nav>
+  <button class="coin-pill" id="coinPill" aria-label="Coins: open the shop" title="Coins: open the shop"><svg class="coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10" fill="#ffcf3f"/><circle cx="12" cy="12" r="7.2" fill="none" stroke="#c88a12" stroke-width="1.8"/><path d="M12 7.6 L13.3 10.7 L16.6 11 L14.1 13.1 L14.9 16.4 L12 14.6 L9.1 16.4 L9.9 13.1 L7.4 11 L10.7 10.7 Z" fill="#c88a12"/></svg><b id="coinAmt">0</b></button>
+  <button class="invite-pill" id="inviteBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.4"/><path d="M2.8 19.5 C3.6 15.6 6 14 9 14 C12 14 14.4 15.6 15.2 19.5"/><path d="M18.5 7.5 V13.5 M15.5 10.5 H21.5"/></svg><span id="inviteText">Invite friends</span></button>
+  <button class="profile" id="profileBtn" aria-label="Open locker">
+    <span class="avatar" id="avatar" aria-hidden="true"></span>
+    <span class="profile-text"><span class="profile-name" id="profileName">Rider</span><span class="profile-sub" id="profileSub">No runs yet</span></span>
+  </button>
+</header>
+
+<!-- Lobby -->
+<div id="lobbyUI" class="layer">
+  <button class="tag" id="nameTag" aria-label="Open locker"><strong id="tagName">Rider</strong><span id="tagSub">No runs yet</span></button>
+  <div class="tag ghost-tag" id="ghostTag" hidden aria-hidden="true"><strong id="ghostTagName">Rival</strong><span id="ghostTagSub">Your rival</span></div>
+  <div id="partyTags" aria-hidden="true"></div>
+  <div class="side" id="side">
+  <section class="pass" id="pass" aria-label="Your lift pass">
+    <button class="pass-who" id="passWho" aria-label="Your rider: open the Locker">
+      <span class="pass-pic" id="passPic" aria-hidden="true"></span>
+      <span class="pw-text"><strong id="passName">Rider</strong><small id="passBest">No runs yet</small></span>
+    </button>
+    <button class="pass-row pass-lv" id="passLv" aria-label="Rider level: see the level rewards">
+      <span class="pl-top"><strong id="passLvNum">Level 1</strong><small id="passXp">0 / 200 XP</small></span>
+      <span class="pl-bar" aria-hidden="true"><i id="passBar"></i></span>
+      <small class="pl-next" id="passNext"></small>
+      <svg class="pr-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"/></svg>
+    </button>
+    <button class="pass-row pass-rank" id="passRank" aria-label="Rank: see the rank rewards">
+      <span class="rank-badge" id="passBadge" aria-hidden="true"></span>
+      <span class="pr-text"><strong id="passRankName">Bronze</strong><small id="passRp">0 RP</small></span>
+      <svg class="pr-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"/></svg>
+    </button>
+    <button class="pass-row pass-days" id="passDays" aria-label="Daily reward">
+      <span class="pd-holes" id="passHoles" aria-hidden="true"></span>
+      <span class="pd-text"><small id="passDaysText">Day 1 of 7</small><small class="pd-when" id="passDaysWhen"></small></span>
+      <svg class="pr-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"/></svg>
+    </button>
+    <button class="pass-row pass-free" id="passFree" aria-label="Free present">
+      <span class="pf-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 11 H20 V20 H4 Z M3 7 H21 V11 H3 Z M12 7 V20 M12 7 C10.5 3.5 6.5 3.8 7.2 6 C7.6 7 10 7 12 7 C14 7 16.4 7 16.8 6 C17.5 3.8 13.5 3.5 12 7"/></svg></span>
+      <span class="pf-text"><strong>Free present</strong><small id="passFreeText">Ready</small></span>
+      <svg class="pr-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"/></svg>
+    </button>
+  </section>
+  <aside class="today" id="today" aria-label="Today's missions">
+    <button class="today-head" id="todayHead" aria-expanded="true" aria-controls="todayBody">
+      <span class="td-title">Daily missions</span><span class="td-sum" id="todaySum">0/3</span>
+      <svg class="td-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9 L12 15 L18 9"/></svg>
+    </button>
+    <div class="today-body" id="todayBody">
+      <ol class="td-list" id="todayList"></ol>
+      <p class="td-foot" id="todayFoot"></p>
+      <button class="gift-banner td-gift" id="todayGift" hidden></button>
+    </div>
+  </aside>
+  </div>
+  <section class="play three" id="play" aria-label="Play">
+    <div class="mode-list" role="radiogroup" aria-label="Game mode">
+      <button class="mode" role="radio" data-mode="solo" aria-checked="true">
+        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2.5 20 L9.5 8.5 L13 14 L15.5 10.5 L21.5 20 Z"/><path d="M9.5 8.5 V3 L14 4.8 L9.5 6.6"/></svg>
+        <span class="mode-name">Solo</span>
+        <span class="mode-desc">Ride on your own and chase your best score.</span>
+      </button>
+      <button class="mode" role="radio" data-mode="ghost" aria-checked="false">
+        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="4.5" y="8" width="15" height="11" rx="3"/><path d="M12 8 V4.5 M12 4 h0.01 M9 12.5 v1.5 M15 12.5 v1.5 M9.5 16.5 h5 M2.5 12 v3 M21.5 12 v3"/></svg>
+        <span class="mode-name">Bot race</span>
+        <span class="mode-desc">Race a bot down the same track. Higher score wins.</span>
+      </button>
+      <button class="mode" role="radio" data-mode="ranked" aria-checked="false">
+        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M12 2.8 L19.5 5.8 V11.5 C19.5 16 16.3 19.4 12 21.2 C7.7 19.4 4.5 16 4.5 11.5 V5.8 Z"/><path d="M12 7.6 L13.5 10.6 L16.7 11 L14.3 13.2 L15 16.4 L12 14.8 L9 16.4 L9.7 13.2 L7.3 11 L10.5 10.6 Z"/></svg>
+        <span class="mode-name">Ranked</span>
+        <span class="mode-desc">1v1 against another rider. Win to climb the ranks.</span>
+      </button>
+      <button class="mode" role="radio" data-mode="party" aria-checked="false" hidden>
+        <svg class="mode-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><path d="M3 20 c.6-3.9 3-6 6-6 s5.4 2.1 6 6"/><circle cx="16.8" cy="9" r="2.6"/><path d="M15.6 14.1 c3 .1 5 2 5.5 5.6"/></svg>
+        <span class="mode-name" id="partyName">Friends</span>
+        <span class="mode-desc" id="partyDesc">Ride the same track together online. Highest score wins.</span>
+      </button>
+    </div>
+    <p class="mode-help" id="modeHelp" aria-live="polite"></p>
+    <div class="diff-row" id="diffRow" role="radiogroup" aria-label="Bot difficulty" hidden>
+      <button role="radio" data-diff="easy">Easy</button><button role="radio" data-diff="medium">Medium</button><button role="radio" data-diff="hard">Hard</button><button role="radio" data-diff="extreme">Extreme</button>
+    </div>
+    <button class="rank-card" id="rankCard" hidden aria-label="Your rank">
+      <span class="rank-badge" id="rankBadge" aria-hidden="true"></span>
+      <span class="rc-text"><small id="rankSub">Ranked 1v1</small><strong id="rankName">Bronze</strong><span class="rc-bar"><i id="rankBar"></i></span></span>
+      <span class="rc-rp"><b id="rankRp">0</b><small id="rankNext">RP</small></span>
+    </button>
+    <button class="track-pick" id="trackPick" aria-label="Change track">
+      <span class="tp-dot" aria-hidden="true"></span>
+      <span class="tp-text"><small>Track</small><strong id="tpName">Treeline Park</strong></span><span class="tp-medal" id="tpMedal" aria-hidden="true"></span>
+      <span class="tp-len" id="tpLen">1500 m</span>
+      <span class="tp-change">Change<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5 L16 12 L9 19"/></svg></span>
+    </button>
+    <button class="ride" id="rideBtn"><span class="label">Ride</span><kbd>Enter</kbd></button>
+    <button class="endless" id="endlessBtn" aria-describedby="endlessSub">
+      <span class="en-sky" aria-hidden="true"></span>
+      <svg class="en-land" viewBox="0 0 360 70" preserveAspectRatio="none" aria-hidden="true"><path class="en-far" d="M0 52 L34 38 L58 46 L92 28 L120 42 L150 34 L184 47 L214 31 L246 44 L272 36 L306 48 L334 33 L360 41 V70 H0 Z"/><path class="en-near" d="M0 60 C60 54 110 62 170 57 C230 52 290 60 360 55 V70 H0 Z"/></svg>
+      <svg class="en-bear" viewBox="0 0 42 22" aria-hidden="true"><path d="M3 11.5 C3 7.5 6.5 5.2 12.5 5 C17 4.8 20.5 3.8 24 4.6 C27.5 5.4 29.5 7.6 32.5 8.6 L36.5 9.6 C38.8 10.1 40.2 11.2 39.6 12.3 L35.6 13.4 C33.6 13.9 32 14.1 30.8 14.6 L31.4 20.6 L28.2 20.6 L27 16.4 C25.6 16.8 24.6 17 23.6 17 L24 20.6 L20.8 20.6 L20 16.8 C18.4 16.8 17.2 16.6 16 16.3 L15.2 20.6 L12 20.6 L11.8 16 C9.6 15.6 8.2 16.6 7.8 18.4 L8.2 20.6 L5 20.6 L4.4 16.6 C3.4 15.2 3 13.6 3 11.5 Z"/><circle cx="35.2" cy="10.6" r=".7" fill="#0b2235"/></svg>
+      <span class="en-text"><span class="en-title"><strong>Endless</strong><span class="en-gift" id="endlessGift" hidden></span></span><small id="endlessSub">No finish line</small></span>
+      <span class="en-word"><span class="hud-word static mini" id="endlessWord"></span><small id="endlessWordNote">Word of the day</small></span>
+    </button>
+    <button class="chal" id="chalBtn" aria-describedby="chalTwist">
+      <span class="ch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"><path d="M7 4 H17 V8 C17 11 14.8 13 12 13 C9.2 13 7 11 7 8 Z M7 6 H4 C4 9 5.5 10 7.4 10 M17 6 H20 C20 9 18.5 10 16.6 10 M12 13 V17 M8.5 20 H15.5 L14.5 17 H9.5 Z"/></svg></span>
+      <span class="ch-text"><strong>Daily challenge</strong><small id="chalTwist">Kicker Alley: flips score double</small></span>
+      <span class="ch-side"><b id="chalBest">New today</b><small id="chalLeft">Ends in 12 h</small></span>
+    </button>
+  </section>
+</div>
+
+<!-- Full pages -->
+<section class="page" id="page-locker" aria-labelledby="lockerTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="lockerTitle">Locker</h2></div>
+  <p class="drag-hint" aria-hidden="true">Drag your rider to turn them</p>
+  <div class="locker-panel">
+    <div class="field"><label for="nameInput">Rider name</label><input class="text-input" id="nameInput" maxlength="16" autocomplete="off" spellcheck="false"></div>
+    <div class="cat-tabs" role="tablist" aria-label="Gear">
+      <button role="tab" data-cat="jacket" aria-selected="true">Jacket</button>
+      <button role="tab" data-cat="pants" aria-selected="false">Pants</button>
+      <button role="tab" data-cat="helmet" aria-selected="false">Helmet</button>
+      <button role="tab" data-cat="skis" aria-selected="false">Skis</button>
+      <button role="tab" data-cat="skin" aria-selected="false">Suits</button>
+      <button role="tab" data-cat="acc" aria-selected="false">Extras</button>
+      <button role="tab" data-cat="poles" aria-selected="false">Poles</button>
+    </div>
+    <p class="note locker-note" id="lockerNote" hidden></p>
+    <div class="swatch-grid" id="swatches" role="radiogroup" aria-label="Colour"></div>
+    <button class="gift-banner" id="lockerGift" hidden></button>
+    <button class="link-btn" id="resetLook">Reset to default look</button>
+  </div>
+</section>
+<section class="page center wide" id="page-shop" aria-labelledby="shopTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="shopTitle">Shop</h2><span class="shop-coins" id="shopCoins"></span></div>
+  <div class="page-card wide shop-card">
+    <div class="shop-premium" id="shopPremium">
+      <span class="sp-text"><strong>Premium pass</strong><small>An extra reward at every level: six suits you cannot get anywhere else, coins and presents.</small></span>
+      <button class="ride small" id="shopPremiumBtn"><span class="label" id="shopPremiumPrice"></span></button>
+    </div>
+    <div class="shop-tabs" role="tablist" aria-label="Shop">
+      <button role="tab" data-shop="deals" aria-selected="true">Today's deals</button><button role="tab" data-shop="skin" aria-selected="false">Suits</button><button role="tab" data-shop="acc" aria-selected="false">Extras</button><button role="tab" data-shop="color" aria-selected="false">Colours</button>
+    </div>
+    <p class="note shop-note" id="shopNote"></p>
+    <ul class="shop-grid" id="shopGrid"></ul>
+  </div>
+</section>
+<section class="page center wide" id="page-rewards" aria-labelledby="rewardsTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="rewardsTitle">Rewards</h2></div>
+  <div class="page-card wide rewards-card">
+    <div class="rw-tabs" role="tablist" aria-label="Rewards">
+      <button role="tab" id="rwTabLevel" data-rw="level" aria-selected="true" aria-controls="rwLevel">Season pass</button>
+      <button role="tab" id="rwTabRank" data-rw="rank" aria-selected="false" aria-controls="rwRank">Ranked</button>
+    </div>
+    <div class="rw-panel" id="rwLevel" role="tabpanel" aria-labelledby="rwTabLevel">
+      <div class="rw-sum">
+        <div class="rw-big" aria-hidden="true"><span id="rwLvNum">1</span></div>
+        <div class="rw-prog"><strong id="rwLvTitle">Level 1</strong><span class="rw-bar"><i id="rwLvBar"></i></span><small id="rwLvNext"></small></div>
+      </div>
+      <div class="pass-prem" id="passPrem">
+        <span class="pp-text"><strong id="passPremTitle">Premium pass</strong><small id="passPremText"></small></span>
+        <button class="ride small" id="passPremBuy"><span class="label" id="passPremLabel">Unlock</span></button>
+      </div>
+      <div class="pass-grid">
+        <div class="pg-heads" aria-hidden="true"><span></span><span>Free</span><span class="pg-ph">Premium</span></div>
+        <div class="pg-scroll" id="passScroll" role="list" aria-label="Season pass rewards"></div>
+      </div>
+      <h3>How to earn XP and coins</h3>
+      <ul class="rw-ways" id="rwWays"></ul>
+    </div>
+    <div class="rw-panel" id="rwRank" role="tabpanel" aria-labelledby="rwTabRank" hidden>
+      <div class="rw-sum">
+        <span class="rank-badge big" id="rwBadge" aria-hidden="true"></span>
+        <div class="rw-prog"><strong id="rwRankTitle">Bronze</strong><span class="rw-bar rank"><i id="rwRankBar"></i></span><small id="rwRankNext"></small></div>
+      </div>
+      <p class="note rw-note">Win ranked 1v1 races to earn RP. The first time you reach a rank, you get its racer suit and XP. They stay yours even if you drop down again.</p>
+      <ol class="rw-ladder" id="rwLadder"></ol>
+      <div class="rw-actions"><button class="ride small" id="rwPlayRanked"><span class="label">Play ranked</span></button></div>
+    </div>
+  </div>
+</section>
+<section class="page center" id="page-records" aria-labelledby="recTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="recTitle">Records</h2></div>
+  <div class="page-card" id="recordsBody"></div>
+</section>
+<section class="page center" id="page-settings" aria-labelledby="setTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="setTitle">Settings</h2></div>
+  <div class="page-card" id="settingsBody"></div>
+</section>
+<section class="page center" id="page-friends" aria-labelledby="friendsTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="friendsTitle">Friends</h2></div>
+  <div class="page-card" id="friendsBody" aria-live="polite"></div>
+</section>
+<div class="daily-pop" id="dailyPop" role="dialog" aria-modal="true" aria-labelledby="dailyTitle" hidden>
+  <div class="daily-card">
+    <h2 id="dailyTitle">Daily reward</h2>
+    <p class="daily-sub" id="dailySub"></p>
+    <ol class="daily-days" id="dailyDays"></ol>
+    <div class="res-actions">
+      <button class="ride small" id="dailyClaim"><span class="label">Claim</span></button>
+      <button class="ride small" id="dailyOpen" hidden><span class="label">Open the present</span></button>
+      <button class="ride small" id="dailyWear" hidden><span class="label">Wear it</span></button>
+      <button class="btn" id="dailyClose" hidden>Close</button>
+    </div>
+  </div>
+</div>
+<div class="invite-pop" id="invitePop" role="alertdialog" aria-labelledby="invitePopText" hidden>
+  <span class="ip-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="8.5" r="3.4"/><path d="M2.8 19.5 C3.6 15.6 6 14 9 14 C12 14 14.4 15.6 15.2 19.5"/><circle cx="17" cy="9.5" r="2.6"/><path d="M16.2 14.2 C18.8 14 20.8 15.4 21.4 18.6"/></svg></span>
+  <span class="ip-text" id="invitePopText">A friend invited you to their party</span>
+  <button class="btn solid" id="invitePopJoin">Join</button><button class="btn" id="invitePopNo">Not now</button>
+</div>
+<section class="page center" id="page-party" aria-labelledby="partyTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="partyTitle">Party</h2></div>
+  <div class="page-card" id="partyBody" aria-live="polite"></div>
+</section>
+<section class="page center wide" id="page-controls" aria-labelledby="ctlTitle">
+  <div class="page-head"><button class="btn back" data-back><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button><h2 id="ctlTitle">Controls</h2></div>
+  <div class="page-card wide" id="controlsBody"></div>
+</section>
+
+<!-- Track select -->
+<section class="screen" id="tracks" aria-label="Choose a track">
+  <div class="screen-head">
+    <button class="btn" id="tracksBack"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5 L8 12 L15 19"/></svg>Back</button>
+    <div><h2>Choose a track</h2><p><span class="chip" id="tracksChip">Solo</span><span id="tracksSub">Pick where you drop in.</span></p></div>
+    <span class="tracks-stars" id="tracksStars" title="Your stars"></span>
+  </div>
+  <div class="tickets lvls" id="tickets" role="radiogroup" aria-label="Tracks"></div>
+  <div class="screen-foot"><div class="track-info" id="trackInfo"></div><button class="ride" id="dropBtn"><span class="label">Drop in</span><kbd>Enter</kbd></button></div>
+</section>
+
+<!-- Ghost race intro -->
+<section class="screen" id="match" aria-label="Race" aria-live="polite">
+  <div class="mm-card search-card" id="searchCard">
+    <span class="rank-badge big" id="searchBadge" aria-hidden="true"></span>
+    <h2 id="searchTitle">Finding a rider</h2>
+    <p id="searchText">Looking for someone near your rank.</p>
+    <p class="search-time" id="searchTime">0:00</p>
+    <button class="btn" id="searchCancel">Cancel</button>
+  </div>
+  <div class="vs">
+    <div class="vs-card" style="--c:var(--solo)"><img id="vsMe" alt=""><strong id="vsMeName">You</strong><span id="vsMeSub">First run</span></div>
+    <div class="vs-mid"><b>VS</b><span id="vsTrack"></span></div>
+    <div class="vs-card" style="--c:var(--ranked)"><img id="vsOpp" alt=""><strong id="vsOppName">Rival</strong><span id="vsOppSub">Rival rider</span></div>
+  </div>
+</section>
+
+<!-- After a 1v1: the two riders side by side, winner and loser -->
+<section class="screen finish" id="duel" aria-label="Race result" aria-live="polite">
+  <div class="fin-wrap duel-card">
+    <div class="fin-main duel-main">
+      <h2 class="duel-title" id="duelTitle">Victory</h2>
+      <p class="duel-track" id="duelTrack"></p>
+      <div class="duel-stage">
+        <img id="duelImg" alt="">
+        <div class="duel-side l" id="duelL"><span class="duel-tag" id="duelLTag">Winner</span><strong id="duelLName">You</strong><em id="duelLScore">0</em></div>
+        <div class="duel-side r" id="duelR"><span class="duel-tag" id="duelRTag">Loser</span><strong id="duelRName">Bot</strong><em id="duelRScore">0</em></div>
+      </div>
+      <div class="res-actions fin-actions duel-actions">
+        <button class="ride small" id="duelAgain"><span class="label">Race again</span><kbd>T</kbd></button>
+        <button class="btn" id="duelBoard" hidden>Champion board</button>
+        <button class="btn" id="duelLobby">Lobby</button>
+      </div>
+    </div>
+    <aside class="fin-side duel-progress" aria-label="What the race brought">
+      <div class="fin-medal small" id="duelMedal"></div>
+      <div class="duel-rank" id="duelRank" hidden>
+        <span class="rank-badge" id="duelBadge" aria-hidden="true"></span>
+        <span class="dr-text"><strong id="duelRankName">Bronze</strong><span class="rc-bar"><i id="duelBar"></i></span><small id="duelRankSub"></small></span>
+        <b class="dr-delta" id="duelDelta">+0 RP</b>
+      </div>
+      <div class="xp-box" id="duelXp" hidden></div>
+    </aside>
+  </div>
+</section>
+
+<!-- Loading -->
+<section class="screen" id="loading" aria-live="polite"><div class="whiteout"></div><div class="loading-text" id="loadingText">Grooming the slope</div></section>
+
+<!-- In-game HUD -->
+<section id="hud" aria-live="polite">
+  <div class="hud-tl">
+    <div class="hud-head"><div class="hud-track" id="hudTrack">Track</div><span class="hud-lives" id="hudLives" hidden aria-label="Extra lives"></span><span class="hud-lvl" id="hudLvl" hidden>Level 1</span><button class="hud-pause" id="pauseBtn" aria-label="Pause"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6 V18 M15 6 V18"/></svg><kbd id="pauseKey">P</kbd></button></div>
+    <div class="hud-progress"><i id="hudBar"></i></div>
+    <div class="hud-meta"><span id="hudLeft">0 m to go</span><span id="hudTime">0:00.0</span></div>
+  </div>
+  <div class="hud-tr">
+    <div class="hud-score" id="hudScore">0</div>
+    <div class="hud-combo" id="hudCombo"></div>
+    <div class="hud-ghost" id="hudGhost" hidden></div>
+    <ol class="hud-party" id="hudParty" hidden></ol>
+  </div>
+  <div class="pfeed" id="pfeed"></div>
+  <div id="ptags"></div>
+  <div class="hud-word" id="hudWord" hidden></div>
+  <div class="hud-count" id="hudCount"></div>
+  <div class="feed" id="feed"></div>
+  <div class="charge" id="charge"><i id="chargeBar"></i><span>Release to jump</span></div>
+  <div class="tut" id="tut" hidden><div class="tut-body" id="tutBody" aria-live="polite"></div></div>
+  <div class="coach" id="coach"><div class="coach-items" id="coachItems"></div><button class="coach-skip" id="coachSkip">Skip tips<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7 L17 17 M17 7 L7 17"/></svg></button></div>
+  <div class="tpad" id="tpad" aria-hidden="true">
+    <div class="tzone" id="tzone"><div class="tstick" id="tstick"><i></i></div></div>
+    <div class="tbtns"><button class="tbtn tjump" data-act="jump">Jump</button><button class="tbtn tgrab" data-act="g_mute">Grab</button><button class="tbtn thop" data-act="ollie">Hop</button></div>
+  </div>
+  <div class="speedo" aria-label="Speed">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <path d="M38 162 A80 80 0 1 1 162 162" fill="none" stroke="rgba(13,27,33,.55)" stroke-width="16" stroke-linecap="round"/>
+      <defs><linearGradient id="spdG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9d9d7"/><stop offset=".55" stop-color="#f5f5f4"/><stop offset="1" stop-color="#ffffff"/></linearGradient></defs>
+      <path id="spdArc" d="M38 162 A80 80 0 1 1 162 162" fill="none" stroke="url(#spdG)" stroke-width="16" stroke-linecap="round" pathLength="100" stroke-dasharray="0 100"/>
+      <g id="spdTicks" stroke="#f7fbfd" stroke-width="3" stroke-linecap="round"></g>
+    </svg>
+    <div class="speedo-num"><b id="spdNum">0</b><span>km/h</span></div>
+  </div>
+</section>
+
+<section class="screen" id="pause" aria-label="Paused">
+  <div class="mm-card">
+    <h2>Paused</h2>
+    <button class="ride small" id="resumeBtn"><span class="label">Resume</span><kbd id="resumeKey">P</kbd></button>
+    <button class="btn solid" id="restartBtn">Restart run</button>
+    <button class="btn" id="quitBtn">Quit to lobby</button>
+    <button class="btn" id="skipTutBtn">Skip tutorial</button>
+  </div>
+</section>
+
+<section class="screen finish" id="results" aria-label="Run complete">
+  <div class="fin-wrap">
+    <div class="fin-main">
+      <p class="fin-track" id="resTrack"></p>
+      <h2 class="fin-title" id="resTitle">Run complete</h2>
+      <div class="res-vs" id="resVs" hidden></div>
+      <div class="fin-score"><b id="resTotal">0</b><span>points</span></div>
+      <div class="fin-medal" id="resMedal"></div>
+      <dl class="fin-stats">
+        <div><dt>Time</dt><dd id="resTime">0:00</dd></div>
+        <div><dt>Trick score</dt><dd id="resTricks">0</dd></div>
+        <div><dt>Time bonus</dt><dd id="resBonus">0</dd></div>
+      </dl>
+      <p class="res-best" id="resBest"></p>
+      <div class="res-actions fin-actions">
+        <button class="ride" id="againBtn"><span class="label">Ride again</span><kbd>T</kbd></button>
+        <button class="btn solid" id="chooseBtn">Choose track</button>
+        <button class="btn" id="lobbyBtn">Lobby</button>
+      </div>
+    </div>
+    <aside class="fin-side" aria-label="What the run brought">
+      <ol class="res-party" id="resParty" hidden></ol>
+      <div class="fin-stars" id="resStars" hidden></div>
+      <div class="fin-stars res-chal" id="resChal" hidden></div>
+      <div class="xp-box" id="resXp" hidden></div>
+      <div class="res-global" id="resGlobal" hidden>
+        <svg class="rg-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12 H21 M12 3 C8.5 7 8.5 17 12 21 M12 3 C15.5 7 15.5 17 12 21"/></svg>
+        <span class="rg-text" aria-live="polite"><b id="rgMain"></b><small id="rgSub"></small></span>
+        <button class="btn rg-top" id="rgTop" hidden>Top 10</button>
+      </div>
+      <div class="up-next" id="resNext" hidden></div>
+    </aside>
+  </div>
+</section>
+
+<section class="screen finish" id="over" aria-label="Run over">
+  <div class="fin-wrap">
+    <div class="fin-main">
+      <p class="fin-track" id="ovSub">Endless</p>
+      <h2 class="fin-title" id="ovTitle">Run over</h2>
+      <div class="fin-score"><b id="ovDist">0 m</b><span class="ov-best" id="ovDistBest"></span></div>
+      <dl class="fin-stats">
+        <div><dt>Time</dt><dd id="ovTime">0:00</dd><span class="ov-best" id="ovTimeBest"></span></div>
+        <div><dt>Score</dt><dd id="ovTotal">0</dd><span class="ov-best" id="ovScoreBest"></span></div>
+      </dl>
+      <div class="ov-word"><div class="hud-word static" id="ovWord"></div><span id="ovWordText"></span></div>
+      <div class="res-actions fin-actions">
+        <button class="ride" id="ovAgain"><span class="label">Ride again</span><kbd id="ovKey">T</kbd></button>
+        <button class="btn" id="ovLocker">Locker</button>
+        <button class="btn" id="ovLobby">Lobby</button>
+      </div>
+    </div>
+    <aside class="fin-side" aria-label="What the run brought">
+      <button class="gift-banner" id="ovGift" hidden></button>
+      <div class="xp-box" id="ovXp" hidden></div>
+    </aside>
+  </div>
+</section>
+
+<section class="screen" id="gift" aria-label="A present" aria-live="polite">
+  <div class="mm-card gift-card" id="giftCard">
+    <div class="gift-closed">
+      <h2>A present for you</h2>
+      <p id="giftWhy">You spelled the word.</p>
+      <div class="gift3d" aria-hidden="true">
+        <div class="g-rays"></div><div class="g-beam"></div><div class="g-shadow"></div>
+        <div class="g-scale"><div class="g-rig">
+          <div class="g-box"><i class="gf front"></i><i class="gf back"></i><i class="gf right"></i><i class="gf left"></i><i class="gf top"></i><i class="gf bottom"></i></div>
+          <div class="g-lid"><i class="gf front"></i><i class="gf back"></i><i class="gf right"></i><i class="gf left"></i><i class="gf top"></i><i class="gf bottom"></i>
+            <div class="g-bow"><i class="loop l"></i><i class="loop r"></i><i class="tail l"></i><i class="tail r"></i><i class="knot"></i></div></div>
+        </div></div>
+      </div>
+      <button class="ride small" id="giftOpen"><span class="label">Open it</span><kbd>Enter</kbd></button>
+      <button class="btn" id="giftLater">Later</button>
+    </div>
+    <div class="gift-open">
+      <p class="gift-kind" id="giftKind">New suit</p>
+      <h2 id="giftName">Lumberjack</h2>
+      <img id="giftImg" alt="">
+      <button class="ride small" id="giftWear"><span class="label">Wear it</span><kbd>Enter</kbd></button>
+      <button class="btn" id="giftKeep">Keep my look</button>
+    </div>
+  </div>
+</section>
+
+<div class="rotate-note" aria-hidden="true"><div class="mm-card"><svg class="rot-phone" viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><rect class="scr" x="17.5" y="9" width="13" height="27" rx="1.5"/><circle cx="24" cy="40" r="1.6" fill="currentColor"/></svg><h2>Turn your phone sideways</h2><p>Ski Rider is played in landscape. Your ride is ready as soon as you turn.</p></div></div>
+<div class="touch-note" id="touchNote" hidden role="dialog" aria-labelledby="touchTitle">
+  <div class="mm-card">
+    <svg class="kb-icon" viewBox="0 0 48 32" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><rect x="2" y="2" width="44" height="28" rx="5"/><path d="M9 10 H11 M16 10 H18 M23 10 H25 M30 10 H32 M37 10 H39 M9 16 H11 M16 16 H18 M23 16 H25 M30 16 H32 M37 16 H39 M14 23 H34"/></svg>
+    <h2 id="touchTitle">Keyboard needed</h2>
+    <p>Ski Rider is played with a keyboard. Connect one, or play on a computer.</p>
+    <button class="btn solid" id="touchOk">OK</button>
+  </div>
+</div>
+<div class="hold" id="holdRestart" aria-hidden="true"><svg viewBox="0 0 40 40"><circle class="hold-track" cx="20" cy="20" r="16"/><circle class="hold-fill" cx="20" cy="20" r="16" pathLength="100"/></svg><span><kbd id="holdKey">T</kbd>Keep holding to restart</span></div>
+<div class="ad-cover" id="adCover" hidden aria-live="polite"><span class="spinner" aria-hidden="true"></span><p>Loading a video</p></div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="fps" id="fps"></div>
+<div class="fatal" id="fatal" hidden></div>
+
+</body>
+</html>
