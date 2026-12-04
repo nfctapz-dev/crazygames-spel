@@ -580,3 +580,13 @@ input, select { font: inherit; color: inherit; }
 .bj-msg.banner.win { box-shadow: 0 0 0 2px var(--green), 0 0 30px #1fe07f66; } .bj-msg.banner.win span { color: var(--green); }
 .bj-msg.banner.loss { box-shadow: 0 0 0 2px #ff4d6399; } .bj-msg.banner.push { box-shadow: 0 0 0 2px var(--gold); }
 .bj-hand.win .pcard { box-shadow: 0 0 0 2px var(--green), 0 14px 30px #0009; } .bj-hand.loss .pcard { filter: brightness(.7); }
+.rl-cell { touch-action: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; }
+.rl-cell.lifted .rl-chip { opacity: .25; }
+.rl-cell.drop-on { box-shadow: 0 0 0 3px #fff, 0 0 18px #ffffffaa; z-index: 3; }
+.rl-board.dragging .rl-cell { cursor: grabbing; }
+.rl-ghost { position: fixed; z-index: 60; width: 44px; height: 44px; min-width: 44px; max-width: none; max-height: none; font-size: 12px; transform: translate(-50%, -70%) scale(1.15); box-shadow: 0 10px 22px #000b, inset 0 0 0 2px #b97a00; transition: filter .15s; pointer-events: none; }
+.rl-ghost.del { filter: grayscale(1) brightness(.8); }
+.rl-trash { position: absolute; left: 50%; bottom: 10px; z-index: 13; display: flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; background: #2a0d14ee; border: 2px dashed #ff4d6399; color: #ffc2ca; font-weight: 700; font-size: 14px; white-space: nowrap;
+  transform: translate(-50%, 140%); opacity: 0; transition: .2s; pointer-events: none; }
+.rl-trash.show { transform: translate(-50%, 0); opacity: 1; }
+.rl-trash.drop-on { background: #c42440; color: #fff; border-color: #fff; transform: translate(-50%, 0) scale(1.08); }

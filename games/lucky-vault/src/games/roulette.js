@@ -44,7 +44,8 @@
       <h3>How to play</h3>
       <ul><li>Set a <b>chip value</b>, then tap spots on the table to place chips. You can place several chips on several spots.</li>
       <li>Press <b>Spin</b>. The ball lands in one of 37 pockets (0 to 36), each equally likely.</li>
-      <li>Every winning spot pays its odds. Losing chips are taken. Your chips stay on the table for the next spin until you clear them.</li></ul>
+      <li>Every winning spot pays its odds. Losing chips are taken. Your chips stay on the table for the next spin until you clear them.</li>
+      <li><b>Hold a chip</b> to pick it up. Drag it to another spot to move it, or drop it on the bin (or off the table) to remove it.</li></ul>
       <h3>Lightning numbers</h3>
       <p>Before the ball drops, lightning strikes <b>1 to 5 random numbers</b> and gives each a multiplier: 50x, 100x, 150x, 200x, 300x or 500x. A chip straight on a struck number that wins pays that multiplier (500 to 1 at the top). Every number has the same chance to be struck, and the strike does not change where the ball lands.</p>
       <table><tr><th>Multiplier</th><th>Chance when struck</th></tr><tr><td>50x</td><td>48%</td></tr><tr><td>100x</td><td>27%</td></tr><tr><td>150x</td><td>12%</td></tr><tr><td>200x</td><td>8%</td></tr><tr><td>300x</td><td>3.5%</td></tr><tr><td>500x</td><td>1.5%</td></tr></table>
@@ -80,7 +81,7 @@
       const overlay = el('div', { class: 'rl-overlay' }, el('div', { class: 'rl-strip' }), cv, el('div', { class: 'rl-result' }));
       body.append(el('div', { class: 'rl' }, hist, board), overlay);
       const cells = {};
-      function addCell(k, label, cls) { const c = el('button', { class: 'rl-cell ' + (cls || ''), onclick: () => place(k) }, el('span', { class: 'rl-lab', text: label })); cells[k] = c; board.append(c); }
+      function addCell(k, label, cls) { const c = el('button', { class: 'rl-cell ' + (cls || ''), onclick: () => { if (dragged) { dragged = false; return; } place(k); } }, el('span', { class: 'rl-lab', text: label })); cells[k] = c; board.append(c); }
       addCell('n0', '0', 'green');
       for (let n = 1; n <= 36; n++) addCell('n' + n, String(n), color(n));
       ['c3', 'c2', 'c1', 'd1', 'd2', 'd3', 'low', 'even', 'red', 'black', 'odd', 'high'].forEach((k) => addCell(k, OUT[k].label, 'out ' + (k === 'red' ? 'redspot' : k === 'black' ? 'blackspot' : k[0] === 'c' ? 'colbet' : '')));
@@ -112,6 +113,71 @@
         for (const k in pos) { const [c1, r1, c2, r2] = pos[k]; cells[k].style.gridArea = `${r1} / ${c1} / ${r2 + 1} / ${c2 + 1}`; }
       }
       const ro = new ResizeObserver(layout); ro.observe(body); layout();
+
+      // Hold a chip to pick it up, then drag it to another spot or to the bin.
+      let dragged = false, hold = null, drag = null;
+      const trash = el('div', { class: 'rl-trash', html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Drop here to remove</span>' });
+      body.append(trash);
+      const cellKey = (node) => { for (const k in cells) if (cells[k] === node) return k; return null; };
+      function target(x, y) {
+        const tr = trash.getBoundingClientRect();
+        if (x >= tr.left - 8 && x <= tr.right + 8 && y >= tr.top - 8 && y <= tr.bottom + 8) return { del: true };
+        const hit = document.elementFromPoint(x, y);
+        if (!hit) return { del: true };
+        const c = hit.closest('.rl-cell');
+        if (c && board.contains(c)) return { k: cellKey(c) };
+        return { del: !hit.closest('.rl-board') };
+      }
+      function startDrag(k, x, y) {
+        hold = null; if (spinning || !bets.has(k)) return;
+        dragged = true; LV.sfx.chip(); navigator.vibrate && navigator.vibrate(15);
+        const ghost = el('div', { class: 'rl-chip rl-ghost', text: short(bets.get(k)) });
+        ghost.style.setProperty('--cell', board.style.getPropertyValue('--cell'));
+        document.body.append(ghost);
+        cells[k].classList.add('lifted'); board.classList.add('dragging'); trash.classList.add('show');
+        drag = { k, ghost, over: null }; moveDrag(x, y);
+      }
+      function moveDrag(x, y) {
+        if (!drag) return;
+        drag.ghost.style.left = x + 'px'; drag.ghost.style.top = y + 'px';
+        const t = target(x, y);
+        if (drag.over) drag.over.classList.remove('drop-on');
+        drag.over = t.k && t.k !== drag.k ? cells[t.k] : t.del ? trash : null;
+        if (drag.over) drag.over.classList.add('drop-on');
+        drag.ghost.classList.toggle('del', !!t.del);
+      }
+      function endDrag(x, y, cancel) {
+        if (!drag) return;
+        const { k, ghost } = drag, t = cancel ? {} : target(x, y);
+        ghost.remove(); if (drag.over) drag.over.classList.remove('drop-on');
+        cells[k].classList.remove('lifted'); board.classList.remove('dragging'); trash.classList.remove('show');
+        drag = null;
+        const v = bets.get(k); if (v == null || spinning) return draw();
+        if (t.del) {
+          bets.delete(k); for (let i = stack.length - 1; i >= 0; i--) if (stack[i][0] === k) stack.splice(i, 1);
+          LV.sfx.click(); LV.toast('Removed ' + LV.fmt(v) + ' from the table', 'info', 1600);
+        } else if (t.k && t.k !== k) {
+          bets.delete(k); bets.set(t.k, (bets.get(t.k) || 0) + v);
+          stack.forEach((e) => { if (e[0] === k) e[0] = t.k; });
+          LV.sfx.chip();
+        }
+        lastN = null; lucky = {}; draw();
+        if (t.k && t.k !== k) { const ch = cells[t.k].querySelector('.rl-chip'); ch && ch.classList.add('drop'); }
+      }
+      board.addEventListener('pointerdown', (e) => {
+        const c = e.target.closest('.rl-cell'), k = c && cellKey(c);
+        dragged = false;
+        if (!k || !bets.has(k) || spinning || e.button > 0) return;
+        hold = { k, x: e.clientX, y: e.clientY, t: setTimeout(() => hold && startDrag(k, hold.x, hold.y), 380) };
+      });
+      const onMove = (e) => {
+        if (drag) { e.preventDefault(); moveDrag(e.clientX, e.clientY); return; }
+        if (hold) { hold.x = e.clientX; hold.y = e.clientY; }
+      };
+      const onUp = (e) => { if (hold) { clearTimeout(hold.t); hold = null; } if (drag) endDrag(e.clientX, e.clientY, e.type === 'pointercancel'); };
+      window.addEventListener('pointermove', onMove, { passive: false });
+      window.addEventListener('pointerup', onUp); window.addEventListener('pointercancel', onUp);
+      board.addEventListener('contextmenu', (e) => e.preventDefault());
 
       const total = () => { let t = 0; bets.forEach((v) => (t += v)); return t; };
       function bestWin() { // assumes the best case: a struck 500x number
@@ -311,7 +377,7 @@
       }
       draw();
       const unbind = LV.bindSpace(P.btn);
-      return { destroy() { unbind(); ro.disconnect(); }, canLeave: () => !spinning };
+      return { destroy() { unbind(); ro.disconnect(); endDrag(0, 0, true); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); }, canLeave: () => !spinning };
     },
   });
 })();
