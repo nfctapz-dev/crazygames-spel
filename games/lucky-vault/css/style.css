@@ -467,3 +467,23 @@ input, select { font: inherit; color: inherit; }
 .rl-result.in { opacity: 1; transform: none; box-shadow: 0 10px 30px #000b; }
 .rl-result.red { background: #d42a45; } .rl-result.black { background: #151a2c; border: 2px solid #fff3; } .rl-result.green { background: #1d9d5c; }
 @media (max-height: 560px) and (min-width: 700px) { .bet-row .mini-btn { min-width: 34px; padding: 0 5px; font-size: 13px; } }
+
+/* ================================================================ FREE CHIPS */
+.refill-btn { position: relative; }
+.refill-btn.dot::after { content: ''; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 2px #060b17; animation: dotPulse 1.6s infinite; }
+@keyframes dotPulse { 50% { transform: scale(1.35); } }
+.fc { display: flex; flex-direction: column; gap: 10px; padding-top: 8px; }
+.fc-lead { margin: 4px 0; }
+.fc-row { display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 14px; background: #0a1124; border: 1px solid var(--line); }
+.fc-row.ready { border-color: #ffc94088; box-shadow: 0 0 20px #ffc94018; }
+.fc-ico { width: 40px; height: 40px; flex-shrink: 0; border-radius: 12px; display: grid; place-items: center; background: var(--panel3); color: var(--faint); }
+.fc-row.ready .fc-ico { background: #ffc94022; color: var(--gold); }
+.fc-ico svg { width: 22px; height: 22px; }
+.fc-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.fc-txt b { font-size: 17px; color: var(--text); } .fc-txt span { font-size: 14px; color: var(--dim); line-height: 1.2; }
+.fc-note { font-size: 13px; font-weight: 700; color: var(--faint); text-align: right; max-width: 120px; }
+.daily-btn { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-radius: 12px; background: #0008; border: 1px solid #ffffff14; color: var(--faint); text-align: left; }
+.daily-btn svg { width: 26px; height: 26px; flex-shrink: 0; }
+.daily-btn span { display: flex; flex-direction: column; font-size: 13px; } .daily-btn b { font-size: 15px; color: var(--dim); }
+.daily-btn.ready { color: var(--gold); border-color: #ffc94099; background: linear-gradient(120deg, #3a2a0a, #1d1606); animation: cashGlow 1.8s ease-in-out infinite; }
+.daily-btn.ready b { color: #ffe08a; } .daily-btn.ready span { color: #f3d79a; }

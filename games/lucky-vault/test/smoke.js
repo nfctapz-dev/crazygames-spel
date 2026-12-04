@@ -1,6 +1,6 @@
 // Usage: node lucky-vault/test/smoke.js [outdir]  (Playwright). Opens the lobby and
 // every game on desktop, small landscape and phone sizes, plays rounds, and
-// checks the wallet adds up (balance = start + refills - wagered + paid).
+// checks the wallet adds up (balance = start + free chips - wagered + paid).
 const { chromium } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..');
@@ -49,7 +49,7 @@ const only = process.argv[3];
       await p.evaluate(() => LV.goLobby());
       await W(400);
     }
-    const chk = await p.evaluate(() => { const s = LV.state(); return { bal: s.balance, expect: LV.START + s.refills * LV.REFILL - s.stats.wagered + s.stats.paid, open: Object.keys(s.active), bets: s.stats.bets }; });
+    const chk = await p.evaluate(() => { const s = LV.state(); return { bal: s.balance, expect: LV.START + (s.bonus || 0) - s.stats.wagered + s.stats.paid, open: Object.keys(s.active), bets: s.stats.bets }; });
     console.log(vp.name, JSON.stringify(chk), 'errors:', errs.length ? errs : 'none');
     await ctx.close();
   }

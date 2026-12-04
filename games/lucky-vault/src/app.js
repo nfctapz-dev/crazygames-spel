@@ -17,20 +17,59 @@
     $('#btnHome').onclick = () => goLobby();
     $('#logo').onclick = () => goLobby();
     $('#btnStats').onclick = showStats;
-    $('#btnRefill').onclick = () => {
-      if (LV.refill()) { LV.toast('+' + LV.fmt(LV.REFILL) + ' free chips added', 'good'); LV.celebrate($('#balancePill'), 2); }
-      else if (Object.keys(LV.state().active).length) LV.toast('Finish your open rounds first', 'info');
-      else LV.toast('Free refill unlocks when your balance is below ' + LV.fmt(LV.REFILL_BELOW), 'info', 2800);
-    };
+    $('#btnRefill').onclick = () => { LV.sfx.click(); chipsModal(); };
     LV.on('balance', drawBalance);
+    LV.on('balance', watchOut);
     drawBalance();
+  }
+
+  // ---------------------------------------------------------------- free chips
+  // One place for every free-chip source: refill when low, daily bonus and
+  // (Full Launch only) an optional rewarded ad. Opens by itself when chips run low.
+  const fmtWait = (ms) => { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? h + 'h ' + m + 'm' : m + 'm'; };
+  let closeChips = null;
+  function chipsModal(reason) {
+    if (closeChips) closeChips();
+    const s = LV.state(), open = Object.keys(s.active).length > 0;
+    const claim = (fn, amount, label) => async () => {
+      const ok = await fn();
+      if (!ok) { LV.sfx.error(); return; }
+      LV.toast('+' + LV.fmt(amount) + ' ' + label, 'good'); LV.celebrate($('#balancePill'), 3);
+      closeChips && closeChips(); if (!current) goLobby(true);
+    };
+    const row = (title, sub, btnLabel, enabled, onClick, note) => el('div', { class: 'fc-row' + (enabled ? ' ready' : '') },
+      el('span', { class: 'fc-ico', html: LV.icons.gift }),
+      el('div', { class: 'fc-txt' }, el('b', { text: title }), el('span', { text: sub })),
+      enabled ? el('button', { class: 'btn primary', text: btnLabel, onclick: onClick }) : el('span', { class: 'fc-note', text: note }));
+    const body = el('div', { class: 'fc' },
+      reason === 'out' ? el('p', { class: 'fc-lead', html: 'You are down to <b>' + LV.fmt(LV.shownBalance()) + '</b> chips. ' + (s.stats.bets ? 'So far: ' + s.stats.bets + (s.stats.bets === 1 ? ' round' : ' rounds') + (s.stats.bestMult ? ', best multiplier <b>' + LV.fmtMult(s.stats.bestMult) + '</b>, biggest profit <b>' + LV.fmt(s.stats.bestWin) + '</b>' : '') + '.' : '') + ' Grab free chips below and keep playing.' }) : null,
+      row('Free refill', '+' + LV.fmt(LV.REFILL) + ' chips when you have less than ' + LV.fmt(LV.REFILL_BELOW), 'Claim', LV.canRefill(), claim(LV.refill, LV.REFILL, 'free chips added'),
+        open && LV.shownBalance() < LV.REFILL_BELOW ? 'Finish open rounds first' : 'Below ' + LV.fmt(LV.REFILL_BELOW)),
+      row('Daily bonus', '+' + LV.fmt(LV.DAILY) + ' chips once a day', 'Claim', LV.dailyReady(), claim(LV.claimDaily, LV.DAILY, 'daily bonus added'), 'Next in ' + fmtWait(LV.msToNextDay())),
+      LV.ADS_ENABLED ? row('Watch a short ad', '+' + LV.fmt(LV.AD_BONUS) + ' chips, optional', 'Watch', LV.canAdRefill(), claim(LV.adRefill, LV.AD_BONUS, 'chips added'), 'When you are low on chips') : null,
+      el('p', { class: 'note', text: 'Chips are always free and have no cash value.' }));
+    closeChips = LV.modal(reason === 'out' ? 'Running out of chips' : 'Free chips', body);
+    const c = closeChips; closeChips = () => { c(); closeChips = null; };
+  }
+  LV.chipsModal = chipsModal;
+
+  // Show the free-chips screen once each time the balance drops below the refill line.
+  let outShown = false;
+  function watchOut() {
+    if (LV.shownBalance() >= LV.REFILL_BELOW) { outShown = false; return; }
+    if (outShown || LV.pendingHolds() || !LV.canRefill()) return;
+    setTimeout(() => {
+      if (outShown || LV.pendingHolds() || !LV.canRefill() || !$('#modal').hidden) return;
+      outShown = true; chipsModal('out');
+    }, 900);
   }
 
   let shown = null, anim = 0;
   function drawBalance(ev) {
     const target = LV.shownBalance();
     const b = $('#balance');
-    $('#btnRefill').classList.toggle('off', !LV.canRefill());
+    $('#btnRefill').classList.toggle('off', !LV.canRefill() && !LV.dailyReady());
+    $('#btnRefill').classList.toggle('dot', LV.canRefill() || LV.dailyReady());
     if (shown === null || !ev || (ev && ev.bet) || target < shown) {
       $('#balancePill').classList.toggle('down', !!(ev && ev.bet));
       setTimeout(() => $('#balancePill').classList.remove('down'), 300);
@@ -55,7 +94,7 @@
       el('p', { text: 'Your Lucky Vault record on this device.' }),
       el('div', { class: 'stat-grid' },
         ...[['Balance', LV.fmt(LV.shownBalance())], ['Bets placed', s.bets.toLocaleString('en-US')], ['Total wagered', LV.fmt(s.wagered)], ['Total returned', LV.fmt(s.paid)],
-          ['Your return', rtp], ['Biggest profit', LV.fmt(s.bestWin)], ['Best multiplier', s.bestMult ? LV.fmtMult(s.bestMult) : '-'], ['Free refills', String(LV.state().refills)]]
+          ['Your return', rtp], ['Biggest profit', LV.fmt(s.bestWin)], ['Best multiplier', s.bestMult ? LV.fmtMult(s.bestMult) : '-'], ['Free chips received', LV.fmt(LV.state().bonus || 0)]]
           .map(([k, v]) => el('div', null, el('b', { text: v }), el('span', { text: k })))),
       el('h3', { text: 'Recent bets' }),
       recentTable());
@@ -89,7 +128,10 @@
           el('div', { class: 'hero-stats' },
             el('div', { class: 'hstat' }, el('b', { text: LV.fmt(LV.shownBalance()) }), el('span', { text: 'Chips' })),
             el('div', { class: 'hstat' }, el('b', { text: s.bestMult ? LV.fmtMult(s.bestMult) : '-' }), el('span', { text: 'Best multi' })),
-            el('div', { class: 'hstat' }, el('b', { text: '70%' }), el('span', { text: 'Max bet of wallet' }))),
+            el('div', { class: 'hstat' }, el('b', { text: '95%' }), el('span', { text: 'Max bet of wallet' })),
+            LV.dailyReady()
+              ? el('button', { class: 'daily-btn ready', html: LV.icons.gift + '<span><b>Daily bonus</b>Claim +' + LV.fmt(LV.DAILY) + '</span>', onclick: () => { LV.audio.unlock(); chipsModal(); } })
+              : el('div', { class: 'daily-btn', html: LV.icons.gift + '<span><b>Daily bonus claimed</b>Next in ' + fmtWait(LV.msToNextDay()) + '</span>' })),
           el('div', { class: 'hero-chips' }, el('i'), el('i'), el('i'))),
         el('div', { class: 'section-title' }, el('span', { text: 'Games' })),
         el('div', { class: 'grid' }, LV.games.map((g) => el('button', { class: 'card', style: { '--accent': g.color }, onclick: () => { LV.audio.unlock(); LV.sfx.click(); openGame(g); } },
@@ -101,7 +143,7 @@
             el('div', { class: 'card-meta' }, g.cashout ? el('span', { class: 'badge cash', text: 'Cash out' }) : el('span', { class: 'badge', text: g.table ? 'Table game' : 'Instant' }), el('span', { class: 'badge max', text: 'Up to ' + g.max }))))
         )),
         el('div', { class: 'lobby-foot' }, el('span', { class: 'age', text: 'FREE' }),
-          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every result is random. The arcade games have a 1% house edge (99% return), Blackjack about 0.6% with perfect play and Roulette 2.7%. One round can stake at most 70% of your chips. Tap <b>Rules</b> inside a game to see its odds.' }))));
+          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every result is random. The arcade games have a 1% house edge (99% return), Blackjack about 0.6% with perfect play and Roulette 2.7%. One round can stake at most 95% of your chips. Tap <b>Rules</b> inside a game to see its odds.' }))));
     return root;
   }
 
@@ -163,6 +205,7 @@
     // Rounds that cannot resume (e.g. a Multiplier flight interrupted by a reload) settle now.
     LV.games.forEach((g) => g.recover && g.recover());
     goLobby(true);
+    if (LV.dailyReady()) setTimeout(() => LV.toast('Your daily bonus of ' + LV.fmt(LV.DAILY) + ' chips is ready. Tap the gift in the lobby.', 'good', 3600), 800);
     window.addEventListener('pointerdown', () => LV.audio.unlock(), { once: true });
     CG.loadingStop();
   })();

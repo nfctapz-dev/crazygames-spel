@@ -9,10 +9,13 @@
   const LV = (window.LV = {});
   LV.EDGE = 0.01;              // 1% house edge on every game (99% RTP)
   LV.START = 100000;           // 1,000.00 chips for new players
-  LV.REFILL = 100000;          // free refill amount
-  LV.REFILL_BELOW = 1000;      // refill allowed when balance is under 10.00
+  LV.REFILL = 10000;           // free refill: 100.00 chips
+  LV.REFILL_BELOW = 10000;     // refill allowed when balance is under 100.00
+  LV.DAILY = 50000;            // daily bonus: 500.00 chips once per calendar day
+  LV.ADS_ENABLED = false;      // Full Launch only: optional rewarded ad for extra chips
+  LV.AD_BONUS = 50000;         // chips for watching a rewarded ad (500.00)
   LV.MIN_BET = 10;             // 0.10 chips
-  LV.MAX_SHARE = 0.7;          // one round can stake at most 70% of the wallet
+  LV.MAX_SHARE = 0.95;         // one round can stake at most 95% of the wallet
   LV.maxBet = (bal) => Math.floor(bal * LV.MAX_SHARE);
   const KEY = 'lucky-vault-v1';
 
@@ -114,11 +117,30 @@
   LV.reveal = (id) => { const x = holds.get(id); if (!x) return; holds.delete(id); LV.emit('balance', { reveal: true }); LV.emit('history', x.g); };
   LV.revealAll = () => { if (holds.size) { holds.clear(); LV.emit('balance', { reveal: true }); LV.emit('history'); } };
 
+  LV.pendingHolds = () => holds.size;
+  const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  LV.dailyReady = () => S.daily !== dayKey();
+  LV.claimDaily = function () {
+    sync();
+    if (!LV.dailyReady()) return false;
+    S.daily = dayKey(); S.balance += LV.DAILY; S.bonus = (S.bonus || 0) + LV.DAILY; save(); LV.emit('balance', { refill: true });
+    return true;
+  };
+  LV.msToNextDay = () => { const n = new Date(), t = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1); return t - n; };
+  // Rewarded ad (only when ads are enabled and the platform is ready). Resolves true if chips were added.
+  LV.canAdRefill = () => LV.ADS_ENABLED && CG.ready && LV.canRefill();
+  LV.adRefill = async function () {
+    if (!LV.canAdRefill()) return false;
+    const ok = await CG.rewardedAd({ pause: () => { LV.audio.adMuted = true; LV.audio.apply(); }, resume: () => { LV.audio.adMuted = false; LV.audio.apply(); } });
+    if (!ok) return false;
+    sync(); S.balance += LV.AD_BONUS; S.refills++; S.bonus = (S.bonus || 0) + LV.AD_BONUS; save(); LV.emit('balance', { refill: true });
+    return true;
+  };
   LV.canRefill = () => LV.shownBalance() < LV.REFILL_BELOW && !Object.keys(S.active).length;
   LV.refill = function () {
     sync();
     if (!LV.canRefill()) return false;
-    S.balance += LV.REFILL; S.refills++; save(); LV.emit('balance', { refill: true });
+    S.balance += LV.REFILL; S.refills++; S.bonus = (S.bonus || 0) + LV.REFILL; save(); LV.emit('balance', { refill: true });
     return true;
   };
 
@@ -130,7 +152,7 @@
     if (!Number.isInteger(bet) || bet < LV.MIN_BET) return { error: 'Minimum bet is ' + LV.fmt(LV.MIN_BET) };
     if (bet > S.balance) return { error: 'Not enough chips' };
     const cap = LV.maxBet(S.balance);
-    if (bet > cap) return { error: 'You can bet at most 70% of your chips (' + LV.fmt(cap) + ')' };
+    if (bet > cap) return { error: 'You can bet at most 95% of your chips (' + LV.fmt(cap) + ')' };
     if (S.active[game]) return { error: 'Finish the current round first' };
     const r = { id: Date.now().toString(36) + LV.randInt(1e9).toString(36), game, bet, cap, data, t: Date.now(), persist: !!persist };
     S.balance -= bet;
@@ -142,14 +164,14 @@
   };
   LV.activeRound = (game) => S.active[game] || null;
   // Add to the stake of an open round (Blackjack double/split). The round's
-  // total stake stays within 70% of the wallet it started with.
+  // total stake stays within 95% of the wallet it started with.
   LV.addStake = function (r, extra) {
     if (!r || r.done) return { error: 'Round is over' };
     sync();
     if (r.persist && (!S.active[r.game] || S.active[r.game].id !== r.id)) return { error: 'Round is over' };
     if (!Number.isInteger(extra) || extra <= 0) return { error: 'Invalid amount' };
     if (extra > S.balance) return { error: 'Not enough chips' };
-    if (r.bet + extra > r.cap) return { error: 'Over the 70% limit for this round' };
+    if (r.bet + extra > r.cap) return { error: 'Over the 95% limit for this round' };
     S.balance -= extra; r.bet += extra; S.stats.wagered += extra;
     if (r.persist) S.active[r.game] = r;
     save(); LV.emit('balance', { bet: true });
@@ -194,7 +216,7 @@
     if (v === undefined) return S.settings.opts[game][k] ?? def;
     S.settings.opts[game][k] = v; save();
   };
-  LV.reset = function () { const sound = S.settings.sound; const v = S.v; S = fresh(); S.v = v; S.settings.sound = sound; holds.clear(); save(); LV.emit('balance'); LV.emit('history'); };
+  LV.reset = function () { const sound = S.settings.sound; const v = S.v, daily = S.daily; S = fresh(); S.v = v; S.daily = daily; S.settings.sound = sound; holds.clear(); save(); LV.emit('balance'); LV.emit('history'); };
 
   // ---------------------------------------------------------------- audio
   // Small synth with WebAudio, no sound files needed.
@@ -346,6 +368,7 @@
     soundOn: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 010 7M18.5 6a8.5 8.5 0 010 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     soundOff: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
     chip: '<svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="10" fill="#ffc940"/><circle cx="12" cy="12" r="6.5" fill="none" stroke="#a86b00" stroke-width="1.6" stroke-dasharray="3 2.1"/><circle cx="12" cy="12" r="3.8" fill="#ffe08a"/></svg>',
+    gift: '<svg viewBox="0 0 24 24" width="18" height="18"><rect x="3.5" y="9" width="17" height="11.5" rx="2" fill="currentColor" opacity=".9"/><rect x="2.5" y="6.5" width="19" height="4" rx="1.5" fill="currentColor"/><path d="M12 6.5v14" stroke="#0b1328" stroke-width="2.2"/><path d="M12 6.5C10 2.5 6 3 7 5.5c.6 1.3 3 1 5 1zM12 6.5c2-4 6-3.5 5-1-.6 1.3-3 1-5 1z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>',
     plus: '<svg viewBox="0 0 24 24" width="16" height="16"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
     stats: '<svg viewBox="0 0 24 24" width="20" height="20"><path d="M5 20V11M12 20V4M19 20v-6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>',
   };
@@ -395,12 +418,12 @@
       if (isNaN(c)) msg = 'Enter a valid amount';
       else if (c < LV.MIN_BET) msg = 'Minimum bet is ' + LV.fmt(LV.MIN_BET);
       else if (c > LV.shownBalance()) msg = 'Not enough chips';
-      else if (c > LV.maxBet(LV.shownBalance())) msg = 'Max 70%: ' + LV.fmt(LV.maxBet(LV.shownBalance()));
+      else if (c > LV.maxBet(LV.shownBalance())) msg = 'Max 95%: ' + LV.fmt(LV.maxBet(LV.shownBalance()));
       if (msg) {
         field.classList.remove('bad'); void field.offsetWidth; field.classList.add('bad');
         field.querySelector('.field-hint').textContent = msg; LV.sfx.error();
         if (LV.canRefill()) LV.toast('Out of chips? Tap + next to your balance for a free refill.', 'info', 3200);
-        else if (/70%/.test(msg)) LV.toast('You can bet at most 70% of your chips on one round.', 'info', 2600);
+        else if (/95%/.test(msg)) LV.toast('You can bet at most 95% of your chips on one round.', 'info', 2600);
         return null;
       }
       field.querySelector('.field-hint').textContent = '';
@@ -503,5 +526,5 @@
 
   LV.games = [];
   LV.register = (g) => LV.games.push(g);
-  LV.rulesFooter = '<p class="rules-risk"><b>Risk:</b> every result is random. You can lose your whole bet on any round, and past results do not change future odds. Lucky Vault uses virtual chips only. They have no cash value and cannot be bought, sold or withdrawn. One round can stake at most 70% of your chips.</p>';
+  LV.rulesFooter = '<p class="rules-risk"><b>Risk:</b> every result is random. You can lose your whole bet on any round, and past results do not change future odds. Lucky Vault uses virtual chips only. They have no cash value and cannot be bought, sold or withdrawn. One round can stake at most 95% of your chips.</p>';
 })();

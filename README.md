@@ -5,7 +5,7 @@
 ## Lucky Vault (huvudspelet)
 `games/lucky-vault/` är en casinoplattform med virtuella marker (inga riktiga pengar) och åtta spel: Mines, Multiplier (crash), Dice, Hi-Lo, Tower, Peg Drop, Wheel och Limbo. Ren HTML/CSS/JavaScript utan Phaser, grafik och ljud görs i kod. Ersätter Neon Dare.
 
-- Alla spel har 1 % husfördel (99 % RTP). Formlerna står överst i varje fil under `src/games/` och i spelens Rules-ruta.
+- Arkadspelen har 1 % husfördel (99 % RTP), Blackjack cirka 0,6 % och Roulette 2,7 %. Max insats per runda är 95 % av plånboken. Gratis marker: 100 när saldot är under 100, och 500 i daglig bonus. Formlerna står överst i varje fil under `src/games/` och i spelens Rules-ruta.
 - `src/core.js` sköter plånboken: insatsen dras och sparas innan utfallet visas, och en runda kan bara avgöras en gång. Öppna rundor (Mines, Tower, Hi-Lo, Multiplier) sparas och kan återupptas efter omladdning.
 - Testa: `node games/lucky-vault/test/smoke.js` (Playwright) spelar alla spel i tre skärmstorlekar och kontrollerar att saldot stämmer.
 - Paketera: `scripts/package.sh lucky-vault` ger `dist/lucky-vault.zip` (cirka 100 KB).

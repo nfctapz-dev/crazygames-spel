@@ -43,7 +43,7 @@
       <ul><li>Endless deck: every card has the same 1 in 13 chance of each rank, so counting cards does not help.</li>
       <li>If the dealer shows an Ace or 10-value card, the dealer checks for blackjack first. If the dealer has it, you lose only your original bet (or push with your own blackjack).</li>
       <li>Split once per round. Split Aces get one card each. A 21 after a split is not a blackjack. Doubling after a split is allowed.</li>
-      <li>No insurance and no surrender. Doubling and splitting count toward the 70% bet limit.</li></ul>
+      <li>No insurance and no surrender. Doubling and splitting count toward the 95% bet limit.</li></ul>
       <h3>Return</h3><p>About 99.4% with perfect basic strategy (house edge about 0.6%). Mistakes lower your return. Your open hand is saved if you leave or reload.</p>`,
 
     mount({ root, body }) {
