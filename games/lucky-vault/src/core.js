@@ -92,8 +92,57 @@
       S.history = Array.isArray(d.history) ? d.history : [];
     }
   };
-  function save() { S.v++; CG.save(KEY, S); }
+  function save() {
+    let best = false;
+    if (S.mode === 'compete' && S.compete) {
+      S.compete.balance = S.balance;
+      if (S.balance > S.compete.best) { S.compete.best = S.balance; best = true; }
+    }
+    S.v++; CG.save(KEY, S);
+    if (best) LV.emit('best', S.compete.best);
+  }
   LV.save = save;
+
+  // ---------------------------------------------------------------- modes
+  // Classic: free chips, refills and daily bonus. Compete: a separate wallet
+  // that starts at 1,000 every week (Monday 09:00 UTC, same as the CrazyGames
+  // leaderboard season). No refills or bonus there, one re-buy per day, and
+  // the score is the biggest wallet reached during the week.
+  LV.seasonStart = function (t = Date.now()) {
+    const H9 = 9 * 3600000, d = new Date(t - H9), since = (d.getUTCDay() + 6) % 7;
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() - since) + H9;
+  };
+  LV.seasonKey = () => new Date(LV.seasonStart()).toISOString().slice(0, 10);
+  LV.msToSeasonEnd = () => LV.seasonStart() + 7 * 86400000 - Date.now();
+  LV.mode = () => S.mode || 'classic';
+  LV.competeInfo = () => S.compete;
+  LV.ensureSeason = function () {
+    const key = LV.seasonKey();
+    if (S.compete && S.compete.season === key) return false;
+    if (LV.mode() === 'compete' && Object.keys(S.active).length) return false; // finish open rounds first
+    S.compete = { season: key, balance: LV.START, best: LV.START, rebuy: null };
+    if (LV.mode() === 'compete') S.balance = LV.START;
+    save(); LV.emit('balance'); LV.emit('season');
+    return true;
+  };
+  LV.setMode = function (m) {
+    sync();
+    if (m === LV.mode()) return { ok: true };
+    if (Object.keys(S.active).length) return { error: 'Finish your open rounds first' };
+    LV.revealAll();
+    if (!S.compete) S.compete = { season: LV.seasonKey(), balance: LV.START, best: LV.START, rebuy: null };
+    if (m === 'compete') { S.classicBal = S.balance; S.mode = 'compete'; S.balance = S.compete.balance; LV.ensureSeason(); }
+    else { S.compete.balance = S.balance; S.mode = 'classic'; S.balance = S.classicBal ?? LV.START; }
+    save(); LV.emit('balance'); LV.emit('mode');
+    return { ok: true };
+  };
+  LV.canRebuy = () => LV.mode() === 'compete' && S.compete && S.compete.rebuy !== dayKey() && LV.shownBalance() < LV.START && !Object.keys(S.active).length;
+  LV.rebuy = function () {
+    sync();
+    if (!LV.canRebuy()) return false;
+    S.compete.rebuy = dayKey(); S.balance = LV.START; save(); LV.emit('balance', { refill: true });
+    return true;
+  };
 
   // Another tab (or window) may have changed the wallet. Always build on the
   // newest saved copy, so a stale tab can never write an old balance back.
@@ -119,7 +168,7 @@
 
   LV.pendingHolds = () => holds.size;
   const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-  LV.dailyReady = () => S.daily !== dayKey();
+  LV.dailyReady = () => LV.mode() === 'classic' && S.daily !== dayKey();
   LV.claimDaily = function () {
     sync();
     if (!LV.dailyReady()) return false;
@@ -136,7 +185,7 @@
     sync(); S.balance += LV.AD_BONUS; S.refills++; S.bonus = (S.bonus || 0) + LV.AD_BONUS; save(); LV.emit('balance', { refill: true });
     return true;
   };
-  LV.canRefill = () => LV.shownBalance() < LV.REFILL_BELOW && !Object.keys(S.active).length;
+  LV.canRefill = () => LV.mode() === 'classic' && LV.shownBalance() < LV.REFILL_BELOW && !Object.keys(S.active).length;
   LV.refill = function () {
     sync();
     if (!LV.canRefill()) return false;
@@ -216,7 +265,7 @@
     if (v === undefined) return S.settings.opts[game][k] ?? def;
     S.settings.opts[game][k] = v; save();
   };
-  LV.reset = function () { const sound = S.settings.sound; const v = S.v, daily = S.daily; S = fresh(); S.v = v; S.daily = daily; S.settings.sound = sound; holds.clear(); save(); LV.emit('balance'); LV.emit('history'); };
+  LV.reset = function () { const sound = S.settings.sound; const v = S.v, daily = S.daily, compete = S.compete, mode = LV.mode(); if (mode === 'compete') S.compete.balance = S.balance; S = fresh(); S.v = v; S.daily = daily; S.compete = compete; S.settings.sound = sound; holds.clear(); save(); LV.emit('balance'); LV.emit('history'); };
 
   // ---------------------------------------------------------------- audio
   // Small synth with WebAudio, no sound files needed.

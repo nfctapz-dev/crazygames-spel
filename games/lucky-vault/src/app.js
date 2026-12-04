@@ -26,6 +26,7 @@
   // ---------------------------------------------------------------- free chips
   // One place for every free-chip source: refill when low, daily bonus and
   // (Full Launch only) an optional rewarded ad. Opens by itself when chips run low.
+  const dayKeyNow = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   const fmtWait = (ms) => { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? h + 'h ' + m + 'm' : m + 'm'; };
   let closeChips = null;
   function chipsModal(reason) {
@@ -43,9 +44,12 @@
       enabled ? el('button', { class: 'btn primary', text: btnLabel, onclick: onClick }) : el('span', { class: 'fc-note', text: note }));
     const body = el('div', { class: 'fc' },
       reason === 'out' ? el('p', { class: 'fc-lead', html: 'You are down to <b>' + LV.fmt(LV.shownBalance()) + '</b> chips. ' + (s.stats.bets ? 'So far: ' + s.stats.bets + (s.stats.bets === 1 ? ' round' : ' rounds') + (s.stats.bestMult ? ', best multiplier <b>' + LV.fmtMult(s.stats.bestMult) + '</b>, biggest profit <b>' + LV.fmt(s.stats.bestWin) + '</b>' : '') + '.' : '') + ' Grab free chips below and keep playing.' }) : null,
-      row('Free refill', '+' + LV.fmt(LV.REFILL) + ' chips when you have less than ' + LV.fmt(LV.REFILL_BELOW), 'Claim', LV.canRefill(), claim(LV.refill, LV.REFILL, 'free chips added'),
+      LV.mode() === 'compete' ? row('Daily re-buy', 'Reset your Compete wallet to ' + LV.fmt(LV.START) + ' once a day. Your best score is kept.', 'Re-buy', LV.canRebuy(), claim(LV.rebuy, LV.START, 'Compete wallet reset to ' + LV.fmt(LV.START)),
+        open ? 'Finish open rounds first' : LV.competeInfo().rebuy === dayKeyNow() ? 'Used today' : 'Below ' + LV.fmt(LV.START)) : null,
+      LV.mode() === 'compete' ? el('p', { class: 'note', text: 'Free refills and the daily bonus belong to Classic mode. Switch in the lobby.' }) : null,
+      LV.mode() === 'compete' ? null : row('Free refill', '+' + LV.fmt(LV.REFILL) + ' chips when you have less than ' + LV.fmt(LV.REFILL_BELOW), 'Claim', LV.canRefill(), claim(LV.refill, LV.REFILL, 'free chips added'),
         open && LV.shownBalance() < LV.REFILL_BELOW ? 'Finish open rounds first' : 'Below ' + LV.fmt(LV.REFILL_BELOW)),
-      row('Daily bonus', '+' + LV.fmt(LV.DAILY) + ' chips once a day', 'Claim', LV.dailyReady(), claim(LV.claimDaily, LV.DAILY, 'daily bonus added'), 'Next in ' + fmtWait(LV.msToNextDay())),
+      LV.mode() === 'compete' ? null : row('Daily bonus', '+' + LV.fmt(LV.DAILY) + ' chips once a day', 'Claim', LV.dailyReady(), claim(LV.claimDaily, LV.DAILY, 'daily bonus added'), 'Next in ' + fmtWait(LV.msToNextDay())),
       LV.ADS_ENABLED ? row('Watch a short ad', '+' + LV.fmt(LV.AD_BONUS) + ' chips, optional', 'Watch', LV.canAdRefill(), claim(LV.adRefill, LV.AD_BONUS, 'chips added'), 'When you are low on chips') : null,
       el('p', { class: 'note', text: 'Chips are always free and have no cash value.' }));
     closeChips = LV.modal(reason === 'out' ? 'Running out of chips' : 'Free chips', body);
@@ -57,9 +61,10 @@
   let outShown = false;
   function watchOut() {
     if (LV.shownBalance() >= LV.REFILL_BELOW) { outShown = false; return; }
-    if (outShown || LV.pendingHolds() || !LV.canRefill()) return;
+    const can = () => LV.canRefill() || LV.canRebuy();
+    if (outShown || LV.pendingHolds() || !can()) return;
     setTimeout(() => {
-      if (outShown || LV.pendingHolds() || !LV.canRefill() || !$('#modal').hidden) return;
+      if (outShown || LV.pendingHolds() || !can() || !$('#modal').hidden) return;
       outShown = true; chipsModal('out');
     }, 900);
   }
@@ -68,8 +73,10 @@
   function drawBalance(ev) {
     const target = LV.shownBalance();
     const b = $('#balance');
-    $('#btnRefill').classList.toggle('off', !LV.canRefill() && !LV.dailyReady());
-    $('#btnRefill').classList.toggle('dot', LV.canRefill() || LV.dailyReady());
+    const free = LV.canRefill() || LV.dailyReady() || LV.canRebuy();
+    $('#btnRefill').classList.toggle('off', !free);
+    $('#btnRefill').classList.toggle('dot', free);
+    $('#balancePill').classList.toggle('compete', LV.mode() === 'compete');
     if (shown === null || !ev || (ev && ev.bet) || target < shown) {
       $('#balancePill').classList.toggle('down', !!(ev && ev.bet));
       setTimeout(() => $('#balancePill').classList.remove('down'), 300);
@@ -117,12 +124,65 @@
   }
 
   // ---------------------------------------------------------------- lobby
+  // ---------------------------------------------------------------- modes
+  const TROPHY = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 4h10v4a5 5 0 01-10 0z" fill="currentColor"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 13v4M8 20h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
+  function modeSwitch() {
+    const m = LV.mode();
+    const tile = (id, title, text, icon) => el('button', { class: 'mode-tile ' + id + (m === id ? ' on' : ''), onclick: () => {
+      if (m === id) return;
+      LV.audio.unlock();
+      const r = LV.setMode(id);
+      if (r.error) { LV.sfx.error(); LV.toast(r.error, 'bad'); return; }
+      LV.sfx.bet(); LV.toast(id === 'compete' ? 'Compete mode: your weekly wallet is in play' : 'Classic mode: free chips are back', 'good');
+      goLobby(true);
+    } }, el('span', { class: 'mt-ico', html: icon }), el('span', { class: 'mt-txt' }, el('b', { text: title }), el('span', { text: text })), m === id ? el('span', { class: 'mt-on', text: 'Playing' }) : el('span', { class: 'mt-go', text: 'Switch' }));
+    return el('div', { class: 'mode-switch' },
+      tile('classic', 'Classic', 'Play freely. Free refills and a daily bonus.', LV.icons.chip),
+      tile('compete', 'Compete', 'Weekly race for the biggest wallet against other players.', TROPHY));
+  }
+  function boardPanel() {
+    const box = el('section', { class: 'board' });
+    const draw = () => {
+      if (!box.isConnected && box.dataset.drawn) return LV.off('board', draw);
+      box.dataset.drawn = 1;
+      const c = LV.competeInfo() || { best: LV.START, balance: LV.START };
+      const B = LV.board;
+      box.innerHTML = '';
+      box.append(el('div', { class: 'board-head' }, el('h2', { html: TROPHY + ' This week' }), el('span', { class: 'board-time', text: 'Ends in ' + fmtWait(LV.msToSeasonEnd()) })));
+      box.append(el('div', { class: 'board-me' },
+        el('div', null, el('b', { text: LV.fmt(c.balance) }), el('span', { text: 'Wallet now' })),
+        el('div', null, el('b', { text: LV.fmt(c.best) }), el('span', { text: 'Your score (best this week)' }))));
+      if (B.source === 'shared') {
+        const rows = B.ranked();
+        if (B.status === 'loading' && !rows.length) box.append(el('p', { class: 'note', text: 'Loading the leaderboard…' }));
+        else if (B.status === 'error' || B.status === 'slow') box.append(el('p', { class: 'note', text: 'The leaderboard can\'t be reached right now. Your score is kept and sent when it can.' }));
+        else if (!rows.length) box.append(el('p', { class: 'note', text: 'No scores yet this week. Play a round to get on the board.' }));
+        const list = el('ol', { class: 'board-list' });
+        rows.slice(0, 20).forEach((r, i) => list.append(el('li', { class: r.id === B.me ? 'me' : '' }, el('span', { class: 'bl-rank', text: i + 1 }), el('span', { class: 'bl-name', text: B.name(r.id) }), el('span', { class: 'bl-score', text: r.best.toLocaleString('en-US') }))));
+        const myIdx = rows.findIndex((r) => r.id === B.me);
+        if (myIdx >= 20) list.append(el('li', { class: 'me' }, el('span', { class: 'bl-rank', text: myIdx + 1 }), el('span', { class: 'bl-name', text: 'You' }), el('span', { class: 'bl-score', text: rows[myIdx].best.toLocaleString('en-US') })));
+        if (rows.length) box.append(list);
+        if (!B.canWrite) box.append(el('p', { class: 'note', text: 'Your score could not be posted. Ask the owner of this link for edit access to join the board.' }));
+      } else if (B.source === 'crazygames') {
+        box.append(el('p', { class: 'note', text: 'Your best wallet is sent to the CrazyGames weekly leaderboard. See your rank on the game page.' }));
+      } else {
+        box.append(el('p', { class: 'note', text: 'The shared leaderboard is not connected here. Your weekly score is still tracked.' }));
+      }
+      box.append(el('p', { class: 'board-rules', text: 'Everyone starts the week with ' + LV.fmt(LV.START) + ' chips. No refills or daily bonus in Compete. If you run low you get one re-buy to ' + LV.fmt(LV.START) + ' per day. Your score is the biggest wallet you reach before Monday 09:00 UTC.' }));
+    };
+    draw(); LV.on('board', draw); LV.on('balance', draw);
+    return box;
+  }
+
   function lobby() {
     const s = LV.state().stats;
     const active = LV.state().active;
-    const root = el('div', { class: 'lobby scroll' },
+    const compete = LV.mode() === 'compete';
+    const root = el('div', { class: 'lobby scroll' + (compete ? ' compete' : '') },
       el('div', { class: 'lobby-inner' },
-        el('section', { class: 'hero' },
+        modeSwitch(),
+        compete ? boardPanel() : null,
+        compete ? null : el('section', { class: 'hero' },
           el('h1', { html: 'Welcome to <span>Lucky Vault</span>' }),
           el('p', { text: 'Ten casino-style games with live multipliers, instant cash out, Blackjack and Roulette. Play free with virtual chips.' }),
           el('div', { class: 'hero-stats' },
@@ -204,6 +264,9 @@
     initTopbar();
     // Rounds that cannot resume (e.g. a Multiplier flight interrupted by a reload) settle now.
     LV.games.forEach((g) => g.recover && g.recover());
+    LV.ensureSeason();
+    LV.board.init();
+    setInterval(() => { if (LV.ensureSeason() && !current) goLobby(true); }, 60000);
     goLobby(true);
     if (LV.dailyReady()) setTimeout(() => LV.toast('Your daily bonus of ' + LV.fmt(LV.DAILY) + ' chips is ready. Tap the gift in the lobby.', 'good', 3600), 800);
     window.addEventListener('pointerdown', () => LV.audio.unlock(), { once: true });
