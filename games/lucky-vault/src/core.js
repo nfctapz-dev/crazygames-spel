@@ -372,12 +372,26 @@
   };
 
   // ---------------------------------------------------------------- UI bits
-  LV.toast = function (msg, type = 'info', ms = 2400) {
+  // Big, centred message card. Tap to close. Only the newest two stay on screen.
+  const TOAST_ICON = {
+    info: '<path d="M12 8h.01M11 12h1v5h1"/><circle cx="12" cy="12" r="9"/>',
+    good: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l3 3 5-6"/>',
+    bad: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5M12 16.5h.01"/>',
+  };
+  LV.toast = function (msg, type = 'info', ms) {
     const box = document.getElementById('toasts');
-    const t = LV.el('div', { class: 'toast ' + type, text: msg });
+    if (!TOAST_ICON[type]) type = 'info';
+    const t = LV.el('div', { class: 'toast ' + type, role: type === 'bad' ? 'alert' : 'status' },
+      LV.el('span', { class: 'toast-ic', html: '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">' + TOAST_ICON[type] + '</svg>' }),
+      LV.el('span', { class: 'toast-msg', text: msg }));
+    const shown = box.querySelectorAll('.toast:not(.out)');
+    if (shown.length >= 2) close(shown[0]);
     box.append(t);
     requestAnimationFrame(() => t.classList.add('in'));
-    setTimeout(() => { t.classList.remove('in'); setTimeout(() => t.remove(), 300); }, ms);
+    const life = ms || Math.min(5200, Math.max(2600, 1300 + msg.length * 45));
+    const timer = setTimeout(() => close(t), life);
+    t.addEventListener('pointerdown', () => { clearTimeout(timer); close(t); });
+    function close(n) { if (n.classList.contains('out')) return; n.classList.add('out'); n.classList.remove('in'); setTimeout(() => n.remove(), 260); }
   };
 
   LV.modal = function (title, body, opts = {}) {

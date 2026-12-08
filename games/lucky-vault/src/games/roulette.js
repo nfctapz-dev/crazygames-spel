@@ -117,7 +117,16 @@
       // Hold a chip to pick it up, then drag it to another spot or to the bin.
       let dragged = false, hold = null, drag = null;
       const trash = el('div', { class: 'rl-trash', html: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></svg><span>Drop here to remove</span>' });
-      body.append(trash);
+      document.body.append(trash);
+      // The bin sits over the Spin button (unused while dragging), never over the table.
+      function placeTrash() {
+        const vh = innerHeight, vw = innerWidth;
+        const vis = (r) => r.width > 40 && r.top >= 0 && r.bottom <= vh && r.left >= 0 && r.right <= vw;
+        let r = P.btn.getBoundingClientRect();
+        if (!vis(r)) r = hist.getBoundingClientRect();
+        if (!vis(r)) { const b = body.getBoundingClientRect(); r = { left: b.left + 8, width: b.width - 16, top: Math.max(4, b.top - 52), height: 48 }; }
+        Object.assign(trash.style, { left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: Math.max(44, r.height) + 'px' });
+      }
       const cellKey = (node) => { for (const k in cells) if (cells[k] === node) return k; return null; };
       function target(x, y) {
         const tr = trash.getBoundingClientRect();
@@ -134,7 +143,7 @@
         const ghost = el('div', { class: 'rl-chip rl-ghost', text: short(bets.get(k)) });
         ghost.style.setProperty('--cell', board.style.getPropertyValue('--cell'));
         document.body.append(ghost);
-        cells[k].classList.add('lifted'); board.classList.add('dragging'); trash.classList.add('show');
+        cells[k].classList.add('lifted'); board.classList.add('dragging'); placeTrash(); trash.classList.add('show');
         drag = { k, ghost, over: null }; moveDrag(x, y);
       }
       function moveDrag(x, y) {
@@ -276,7 +285,7 @@
         LV.sfx.roll();
         const a = (Math.PI * 2) / 37, i = WHEEL.indexOf(n), pa = -Math.PI / 2 + i * a + a / 2;
         const w0 = rotW, WT = Math.PI * 2 * 2.4, D = Math.PI * 2 * 6 + LV.rand() * Math.PI * 2;
-        const t0 = performance.now(), dur = 7000; let lastP = -1, shownRes = false, lastBounce = 0;
+        prevBall = null; const t0 = performance.now(), dur = 7000; let lastP = -1, shownRes = false, lastBounce = 0;
         const step = (t) => {
           if (!body.isConnected) { LV.reveal(r.hold); return; }
           const f = Math.min(1, (t - t0) / dur);
@@ -313,71 +322,136 @@
         };
         requestAnimationFrame(step);
       }
+      // Realistic wheel: wooden bowl and cone, polished track, chrome frets and turret.
+      // The bowl and the rotor are drawn once per size and reused every frame.
+      let wcache = null, prevBall = null;
+      const rng = (seed) => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      function grain(x, r0, r1, base, light, dark, seed, n) {
+        const r = rng(seed);
+        x.save(); x.beginPath(); x.arc(0, 0, r1, 0, Math.PI * 2); x.arc(0, 0, r0, 0, Math.PI * 2, true); x.clip();
+        x.fillStyle = base; x.fillRect(-r1, -r1, r1 * 2, r1 * 2);
+        for (let k = 0; k < n; k++) {
+          const rad = r0 + (r1 - r0) * r(), ox = (r() - 0.5) * r1 * 0.02, oy = (r() - 0.5) * r1 * 0.02;
+          x.beginPath(); x.ellipse(ox, oy, rad, rad * (1 + (r() - 0.5) * 0.012), r() * 6, 0, Math.PI * 2);
+          x.strokeStyle = r() < 0.55 ? dark : light; x.globalAlpha = 0.05 + r() * 0.2; x.lineWidth = 0.4 + r() * r1 * 0.006; x.stroke();
+        }
+        x.restore();
+      }
+      function chrome(x, x0, y0, x1, y1) {
+        const g = x.createLinearGradient(x0, y0, x1, y1);
+        g.addColorStop(0, '#6d7486'); g.addColorStop(0.35, '#f4f6fb'); g.addColorStop(0.55, '#a9b0c2'); g.addColorStop(1, '#4a5062');
+        return g;
+      }
+      function buildWheel(R, dpr) {
+        const S = Math.ceil(R * 2 * dpr) + 2, a = (Math.PI * 2) / 37;
+        const mk = () => { const o = document.createElement('canvas'); o.width = o.height = S; const x = o.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, S / 2, S / 2); return [o, x]; };
+        // ---- fixed bowl
+        const [bowl, b] = mk();
+        grain(b, R * 0.95, R, '#4a2410', '#a8643a', '#1c0b03', 11, 90);
+        let g = b.createRadialGradient(0, 0, R * 0.95, 0, 0, R); g.addColorStop(0, 'rgba(0,0,0,.45)'); g.addColorStop(0.35, 'rgba(0,0,0,0)'); g.addColorStop(0.8, 'rgba(255,220,170,.08)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
+        b.beginPath(); b.arc(0, 0, R, 0, 7); b.arc(0, 0, R * 0.95, 0, 7, true); b.fillStyle = g; b.fill();
+        b.beginPath(); b.arc(0, 0, R * 0.952, 0, 7); b.strokeStyle = '#d9b46a'; b.lineWidth = R * 0.008; b.stroke();
+        // ball track: polished lighter wood, sloping down toward the rotor
+        grain(b, R * 0.8, R * 0.95, '#6b3a1c', '#c98a55', '#2a1205', 23, 120);
+        g = b.createRadialGradient(0, 0, R * 0.8, 0, 0, R * 0.95);
+        g.addColorStop(0, 'rgba(0,0,0,.7)'); g.addColorStop(0.28, 'rgba(0,0,0,.25)'); g.addColorStop(0.6, 'rgba(255,230,190,.06)'); g.addColorStop(0.9, 'rgba(0,0,0,.15)'); g.addColorStop(1, 'rgba(0,0,0,.6)');
+        b.beginPath(); b.arc(0, 0, R * 0.95, 0, 7); b.arc(0, 0, R * 0.8, 0, 7, true); b.fillStyle = g; b.fill();
+        // deflectors (chrome diamonds), alternating along and across the track
+        for (let k = 0; k < 8; k++) {
+          const an = k * Math.PI / 4 + Math.PI / 8, s = R * 0.03;
+          b.save(); b.rotate(an); b.translate(R * 0.845, 0); if (k % 2) b.rotate(Math.PI / 2);
+          b.beginPath(); b.moveTo(-s * 1.7, 0); b.lineTo(0, -s * 0.75); b.lineTo(s * 1.7, 0); b.lineTo(0, s * 0.75); b.closePath();
+          b.shadowColor = 'rgba(0,0,0,.7)'; b.shadowBlur = R * 0.02; b.shadowOffsetX = R * 0.006; b.shadowOffsetY = R * 0.01;
+          b.fillStyle = chrome(b, -s, -s, s, s); b.fill(); b.restore();
+        }
+        // ---- rotor (turns with the wheel)
+        const [rotor, x] = mk();
+        WHEEL.forEach((n, i) => {
+          const a0 = -Math.PI / 2 + i * a, mid = a0 + a / 2;
+          const col = n === 0 ? ['#25b56c', '#11683d'] : REDS.has(n) ? ['#e0344f', '#8c1426'] : ['#2a3044', '#0b0d15'];
+          // number ring, glossy toward the outside
+          const gg = x.createRadialGradient(0, 0, R * 0.66, 0, 0, R * 0.8); gg.addColorStop(0, col[1]); gg.addColorStop(0.55, col[0]); gg.addColorStop(1, col[1]);
+          x.beginPath(); x.arc(0, 0, R * 0.8, a0, a0 + a); x.arc(0, 0, R * 0.66, a0 + a, a0, true); x.closePath(); x.fillStyle = gg; x.fill();
+          // pocket floor, shaded at the outer wall
+          const pg = x.createRadialGradient(0, 0, R * 0.53, 0, 0, R * 0.66); pg.addColorStop(0, col[0]); pg.addColorStop(0.7, col[1]); pg.addColorStop(1, '#000');
+          x.beginPath(); x.arc(0, 0, R * 0.66, a0, a0 + a); x.arc(0, 0, R * 0.53, a0 + a, a0, true); x.closePath(); x.fillStyle = pg; x.fill();
+          x.save(); x.rotate(mid); x.translate(R * 0.73, 0); x.rotate(Math.PI / 2);
+          x.font = `700 ${Math.max(7, R * 0.066)}px Orbitron, Arial`; x.textAlign = 'center'; x.textBaseline = 'middle';
+          x.fillStyle = 'rgba(0,0,0,.5)'; x.fillText(n, R * 0.004, R * 0.006); x.fillStyle = '#fbf6ea'; x.fillText(n, 0, 0); x.restore();
+        });
+        // thin gold dividers in the number ring
+        x.strokeStyle = '#caa055'; x.lineWidth = Math.max(0.6, R * 0.005);
+        for (let k = 0; k < 37; k++) { const an = -Math.PI / 2 + k * a; x.beginPath(); x.moveTo(Math.cos(an) * R * 0.66, Math.sin(an) * R * 0.66); x.lineTo(Math.cos(an) * R * 0.8, Math.sin(an) * R * 0.8); x.stroke(); }
+        // raised chrome frets between pockets
+        for (let k = 0; k < 37; k++) {
+          const an = -Math.PI / 2 + k * a, fw = R * 0.014;
+          x.save(); x.rotate(an);
+          x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = R * 0.012; x.shadowOffsetY = R * 0.006;
+          x.fillStyle = chrome(x, 0, -fw, 0, fw); x.fillRect(R * 0.53, -fw / 2, R * 0.135, fw); x.restore();
+        }
+        // metal rings around the pockets and the numbers
+        [[0.665, 0.014], [0.53, 0.012], [0.8, 0.012]].forEach(([k, lw]) => {
+          x.beginPath(); x.arc(0, 0, R * k, 0, 7); x.strokeStyle = chrome(x, -R, -R, R, R); x.lineWidth = R * lw; x.stroke();
+        });
+        // turned wooden cone
+        grain(x, 0, R * 0.525, '#5a2e14', '#b5743f', '#1e0c03', 37, 70);
+        g = x.createRadialGradient(0, 0, R * 0.1, 0, 0, R * 0.525); g.addColorStop(0, 'rgba(255,220,170,.18)'); g.addColorStop(0.6, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)');
+        x.beginPath(); x.arc(0, 0, R * 0.525, 0, 7); x.fillStyle = g; x.fill();
+        // chrome turret: four arms with knobs and a domed centre
+        x.save(); x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = R * 0.03; x.shadowOffsetX = R * 0.01; x.shadowOffsetY = R * 0.018;
+        for (let k = 0; k < 4; k++) {
+          x.save(); x.rotate(k * Math.PI / 2 + Math.PI / 4);
+          x.fillStyle = chrome(x, -R * 0.03, 0, R * 0.03, 0);
+          x.beginPath(); x.moveTo(-R * 0.03, 0); x.lineTo(-R * 0.012, -R * 0.33); x.lineTo(R * 0.012, -R * 0.33); x.lineTo(R * 0.03, 0); x.closePath(); x.fill();
+          const kg = x.createRadialGradient(-R * 0.012, -R * 0.36, 1, 0, -R * 0.35, R * 0.04); kg.addColorStop(0, '#fff'); kg.addColorStop(0.5, '#b9c0d0'); kg.addColorStop(1, '#505668');
+          x.beginPath(); x.arc(0, -R * 0.35, R * 0.036, 0, 7); x.fillStyle = kg; x.fill(); x.restore();
+        }
+        g = x.createRadialGradient(-R * 0.035, -R * 0.04, 1, 0, 0, R * 0.12); g.addColorStop(0, '#ffffff'); g.addColorStop(0.35, '#d5dae6'); g.addColorStop(0.8, '#7a8194'); g.addColorStop(1, '#3d4252');
+        x.beginPath(); x.arc(0, 0, R * 0.105, 0, 7); x.fillStyle = g; x.fill(); x.restore();
+        x.beginPath(); x.arc(0, 0, R * 0.045, 0, 7); x.fillStyle = chrome(x, -R * 0.05, -R * 0.05, R * 0.05, R * 0.05); x.fill();
+        return { R, dpr, S, bowl, rotor };
+      }
       function wheel(rot, ballA, ballR, struck, landed, now) {
         const { c, w, h } = LV.fitCanvas(cv);
         const R = Math.min(w, h) / 2 - 4, cx = w / 2, cy = h / 2, a = (Math.PI * 2) / 37;
         if (R < 30) return;
+        const dpr = cv.width / w;
+        if (!wcache || wcache.R !== R || wcache.dpr !== dpr) wcache = buildWheel(R, dpr);
+        const D = wcache.S / dpr;
         c.clearRect(0, 0, w, h);
-        // bowl and rim
-        let g = c.createRadialGradient(cx, cy, R * 0.7, cx, cy, R);
-        g.addColorStop(0, '#2a1708'); g.addColorStop(0.6, '#6b4220'); g.addColorStop(0.92, '#8a5a2c'); g.addColorStop(1, '#3a210d');
-        c.beginPath(); c.arc(cx, cy, R, 0, 7); c.fillStyle = g; c.fill();
-        c.beginPath(); c.arc(cx, cy, R * 0.985, 0, 7); c.strokeStyle = '#e0b25a'; c.lineWidth = Math.max(1.5, R * 0.012); c.stroke();
-        // ball track
-        g = c.createRadialGradient(cx, cy, R * 0.8, cx, cy, R * 0.95);
-        g.addColorStop(0, '#0c1020'); g.addColorStop(0.5, '#262d45'); g.addColorStop(1, '#10131f');
-        c.beginPath(); c.arc(cx, cy, R * 0.95, 0, Math.PI * 2); c.moveTo(cx + R * 0.8, cy); c.arc(cx, cy, R * 0.8, Math.PI * 2, 0, true); c.fillStyle = g; c.fill('evenodd');
-        // deflector diamonds (fixed)
-        for (let k = 0; k < 8; k++) {
-          const an = k * Math.PI / 4 + Math.PI / 8, dx = cx + Math.cos(an) * R * 0.86, dy = cy + Math.sin(an) * R * 0.86, s = R * 0.035;
-          c.save(); c.translate(dx, dy); c.rotate(an); c.beginPath(); c.moveTo(-s * 1.6, 0); c.lineTo(0, -s * 0.7); c.lineTo(s * 1.6, 0); c.lineTo(0, s * 0.7); c.closePath();
-          c.fillStyle = '#ffe08a'; c.shadowColor = '#000'; c.shadowBlur = 4; c.fill(); c.restore();
-        }
-        // rotating part
+        c.drawImage(wcache.bowl, cx - D / 2, cy - D / 2, D, D);
         c.save(); c.translate(cx, cy); c.rotate(rot);
+        c.drawImage(wcache.rotor, -D / 2, -D / 2, D, D);
         const pulse = 0.55 + 0.45 * Math.sin(now / 120);
         WHEEL.forEach((n, i) => {
-          const a0 = -Math.PI / 2 + i * a, base = n === 0 ? '#1d9d5c' : REDS.has(n) ? '#d42a45' : '#151a2c';
-          c.beginPath(); c.arc(0, 0, R * 0.8, a0, a0 + a); c.arc(0, 0, R * 0.66, a0 + a, a0, true); c.closePath(); c.fillStyle = base; c.fill();
-          c.beginPath(); c.arc(0, 0, R * 0.66, a0, a0 + a); c.arc(0, 0, R * 0.53, a0 + a, a0, true); c.closePath();
-          c.fillStyle = n === 0 ? '#136b3f' : REDS.has(n) ? '#8e1b2e' : '#0b0e19'; c.fill();
-          if (struck[n] || i === landed) {
-            c.beginPath(); c.arc(0, 0, R * 0.8, a0, a0 + a); c.arc(0, 0, R * 0.53, a0 + a, a0, true); c.closePath();
-            c.fillStyle = i === landed ? 'rgba(255,255,255,.28)' : `rgba(255,201,64,${0.35 * pulse + 0.2})`; c.fill();
-            c.strokeStyle = i === landed ? '#fff' : '#ffc940'; c.lineWidth = 2; c.stroke();
-          }
-          c.save(); c.rotate(a0 + a / 2); c.fillStyle = struck[n] ? '#ffe9a8' : '#fff'; c.font = `700 ${Math.max(8, R * 0.072)}px Orbitron, Arial`; c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.translate(R * 0.73, 0); c.rotate(Math.PI / 2); c.fillText(n, 0, 0); c.restore();
+          if (!struck[n] && i !== landed) return;
+          const a0 = -Math.PI / 2 + i * a;
+          c.beginPath(); c.arc(0, 0, R * 0.8, a0, a0 + a); c.arc(0, 0, R * 0.53, a0 + a, a0, true); c.closePath();
+          c.fillStyle = i === landed ? 'rgba(255,255,255,.26)' : `rgba(255,201,64,${0.3 * pulse + 0.15})`; c.fill();
+          c.strokeStyle = i === landed ? '#fff' : '#ffc940'; c.lineWidth = 2; c.stroke();
         });
-        c.strokeStyle = '#d8a84a'; c.lineWidth = Math.max(1, R * 0.008);
-        for (let k = 0; k < 37; k++) { const an = -Math.PI / 2 + k * a; c.beginPath(); c.moveTo(Math.cos(an) * R * 0.53, Math.sin(an) * R * 0.53); c.lineTo(Math.cos(an) * R * 0.8, Math.sin(an) * R * 0.8); c.stroke(); }
-        [0.8, 0.66, 0.53].forEach((k) => { c.beginPath(); c.arc(0, 0, R * k, 0, 7); c.stroke(); });
-        // cone and turret
-        g = c.createRadialGradient(-R * 0.1, -R * 0.1, R * 0.05, 0, 0, R * 0.53);
-        g.addColorStop(0, '#9a6a35'); g.addColorStop(0.7, '#5b3a1d'); g.addColorStop(1, '#2e1c0c');
-        c.beginPath(); c.arc(0, 0, R * 0.53, 0, 7); c.fillStyle = g; c.fill();
-        for (let k = 0; k < 4; k++) {
-          c.save(); c.rotate(k * Math.PI / 2);
-          const gg = c.createLinearGradient(-R * 0.03, 0, R * 0.03, 0); gg.addColorStop(0, '#a87a2a'); gg.addColorStop(0.5, '#ffe08a'); gg.addColorStop(1, '#a87a2a');
-          c.fillStyle = gg; c.fillRect(-R * 0.025, -R * 0.36, R * 0.05, R * 0.36);
-          c.beginPath(); c.arc(0, -R * 0.38, R * 0.045, 0, 7); c.fill(); c.restore();
-        }
-        g = c.createRadialGradient(-R * 0.03, -R * 0.03, 1, 0, 0, R * 0.12); g.addColorStop(0, '#fff3c4'); g.addColorStop(1, '#b8862e');
-        c.beginPath(); c.arc(0, 0, R * 0.11, 0, 7); c.fillStyle = g; c.fill();
         c.restore();
-        // gloss
-        g = c.createLinearGradient(cx - R, cy - R, cx + R * 0.4, cy + R * 0.4); g.addColorStop(0, 'rgba(255,255,255,.12)'); g.addColorStop(0.5, 'rgba(255,255,255,0)');
-        c.beginPath(); c.arc(cx, cy, R * 0.95, 0, 7); c.fillStyle = g; c.fill();
-        // ball with shadow
-        const br = R * ballR, bx = cx + Math.cos(ballA) * br, by = cy + Math.sin(ballA) * br, rb = Math.max(4, R * 0.034);
-        c.beginPath(); c.arc(bx + rb * 0.4, by + rb * 0.5, rb, 0, 7); c.fillStyle = 'rgba(0,0,0,.45)'; c.fill();
-        const bg = c.createRadialGradient(bx - rb * 0.4, by - rb * 0.4, rb * 0.1, bx, by, rb);
-        bg.addColorStop(0, '#fff'); bg.addColorStop(0.6, '#e4e8f4'); bg.addColorStop(1, '#8b93ad');
+        // fixed light from the top left: soft shine across the rotor and a shadow cast by the rim
+        let g = c.createRadialGradient(cx - R * 0.45, cy - R * 0.5, R * 0.05, cx - R * 0.3, cy - R * 0.3, R * 1.1);
+        g.addColorStop(0, 'rgba(255,248,230,.22)'); g.addColorStop(0.45, 'rgba(255,248,230,.04)'); g.addColorStop(1, 'rgba(0,0,0,.28)');
+        c.beginPath(); c.arc(cx, cy, R * 0.8, 0, 7); c.fillStyle = g; c.fill();
+        // ball, with a soft shadow and a short blur trail when it is fast
+        const br = R * ballR, bx = cx + Math.cos(ballA) * br, by = cy + Math.sin(ballA) * br, rb = Math.max(3.5, R * 0.03);
+        if (prevBall && Math.hypot(bx - prevBall[0], by - prevBall[1]) > rb * 0.8 && Math.hypot(bx - prevBall[0], by - prevBall[1]) < R) {
+          for (let k = 1; k <= 4; k++) { const f = k / 5; c.beginPath(); c.arc(bx + (prevBall[0] - bx) * f, by + (prevBall[1] - by) * f, rb * (1 - f * 0.25), 0, 7); c.fillStyle = `rgba(235,240,250,${0.22 * (1 - f)})`; c.fill(); }
+        }
+        prevBall = [bx, by];
+        const sg = c.createRadialGradient(bx + rb * 0.5, by + rb * 0.7, 0, bx + rb * 0.5, by + rb * 0.7, rb * 1.5);
+        sg.addColorStop(0, 'rgba(0,0,0,.55)'); sg.addColorStop(1, 'rgba(0,0,0,0)');
+        c.beginPath(); c.arc(bx + rb * 0.5, by + rb * 0.7, rb * 1.5, 0, 7); c.fillStyle = sg; c.fill();
+        const bg = c.createRadialGradient(bx - rb * 0.35, by - rb * 0.4, rb * 0.05, bx, by, rb);
+        bg.addColorStop(0, '#ffffff'); bg.addColorStop(0.45, '#eef0f6'); bg.addColorStop(0.85, '#aab1c4'); bg.addColorStop(1, '#6f7790');
         c.beginPath(); c.arc(bx, by, rb, 0, 7); c.fillStyle = bg; c.fill();
+        c.beginPath(); c.arc(bx - rb * 0.35, by - rb * 0.4, rb * 0.22, 0, 7); c.fillStyle = 'rgba(255,255,255,.95)'; c.fill();
       }
       draw();
       const unbind = LV.bindSpace(P.btn);
-      return { destroy() { unbind(); ro.disconnect(); endDrag(0, 0, true); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); }, canLeave: () => !spinning };
+      return { destroy() { unbind(); ro.disconnect(); endDrag(0, 0, true); trash.remove(); window.removeEventListener('pointermove', onMove); window.removeEventListener('pointerup', onUp); window.removeEventListener('pointercancel', onUp); }, canLeave: () => !spinning };
     },
   });
 })();

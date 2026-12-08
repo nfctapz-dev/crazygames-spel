@@ -104,14 +104,19 @@
 
   // Show the free-chips screen once each time the balance drops below the refill line.
   let outShown = false;
+  // Waits until nothing is in play: no open round, no result still animating.
+  let outTimer = 0;
+  const busy = () => Object.keys(LV.state().active).length > 0 || LV.pendingHolds() > 0 || !!(current && current.inst.canLeave && !current.inst.canLeave());
   function watchOut() {
-    if (LV.shownBalance() >= LV.REFILL_BELOW) { outShown = false; return; }
-    const can = () => LV.canRefill() || LV.canRebuy();
-    if (outShown || LV.pendingHolds() || !can()) return;
-    setTimeout(() => {
-      if (outShown || LV.pendingHolds() || !can() || !$('#modal').hidden) return;
+    if (LV.shownBalance() >= LV.REFILL_BELOW) { outShown = false; clearTimeout(outTimer); return; }
+    if (outShown) return;
+    clearTimeout(outTimer);
+    const check = () => {
+      if (outShown || LV.shownBalance() >= LV.REFILL_BELOW || !(LV.canRefill() || LV.canRebuy())) return;
+      if (busy() || !$('#modal').hidden) { outTimer = setTimeout(check, 700); return; }
       outShown = true; chipsModal('out');
-    }, 900);
+    };
+    outTimer = setTimeout(check, 1200);
   }
 
   let shown = null, anim = 0;
