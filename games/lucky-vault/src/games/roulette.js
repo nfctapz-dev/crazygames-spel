@@ -57,7 +57,7 @@
       <tr><td>Column (2:1)</td><td>12 numbers</td><td>2 to 1</td><td>32.43%</td></tr>
       <tr><td>Red / Black, Odd / Even, 1-18 / 19-36</td><td>18 numbers</td><td>1 to 1</td><td>48.65%</td></tr></table>
       <p>Zero is green. It wins only for a bet on 0 itself, and every outside bet loses on 0. Zero can be struck too.</p>
-      <h3>Return</h3><p>Every bet returns 97.30% on average (house edge 2.70%), the same as a standard European wheel. Single numbers pay less when they are not struck, and that pays for the multipliers. All chips on the table together count toward the 95% bet limit.</p>`,
+      <h3>Return</h3><p>Every bet returns 97.30% on average (house edge 2.70%), the same as a standard European wheel. Single numbers pay less when they are not struck, and that pays for the multipliers. In Compete, all chips on the table together count toward the 95% bet limit.</p>`,
 
     mount({ root, body }) {
       const bets = new Map(); const stack = []; let spinning = false, lastN = null;
@@ -69,7 +69,7 @@
       const clearB = el('button', { class: 'mini-btn', text: 'Clear', onclick: () => { if (spinning) return; bets.clear(); stack.length = 0; LV.sfx.chip(); draw(); } });
       const dblB = el('button', { class: 'mini-btn', text: '2× bets', onclick: () => {
         if (spinning || !bets.size) return;
-        if (total() * 2 > LV.maxBet(LV.shownBalance())) return void LV.toast('That would go over 95% of your chips', 'bad');
+        if (total() * 2 > LV.maxBet(LV.shownBalance())) return void LV.toast(LV.mode() === 'compete' ? 'That would go over 95% of your chips' : 'Not enough chips', 'bad');
         bets.forEach((v, k) => { bets.set(k, v * 2); stack.push([k, v]); }); LV.sfx.chip(); draw();
       } });
       P.extra.append(el('div', { class: 'quick' }, undoB, clearB, dblB));
@@ -206,7 +206,7 @@
         LV.audio.unlock();
         const chip = P.getBet(); if (chip == null) return;
         const cap = LV.maxBet(LV.shownBalance());
-        if (total() + chip > cap) { LV.sfx.error(); LV.toast('Max 95% of your chips per spin: ' + LV.fmt(cap), 'bad'); return; }
+        if (total() + chip > cap) { LV.sfx.error(); LV.toast((LV.mode() === 'compete' ? 'Max 95% of your chips per spin: ' : 'Not enough chips. You have ') + LV.fmt(cap), 'bad'); return; }
         bets.set(k, (bets.get(k) || 0) + chip); stack.push([k, chip]); LV.sfx.chip();
         lastN = null; lucky = {};
         draw();

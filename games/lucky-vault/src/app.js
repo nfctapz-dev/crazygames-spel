@@ -17,10 +17,53 @@
     $('#btnHome').onclick = () => goLobby();
     $('#logo').onclick = () => goLobby();
     $('#btnStats').onclick = showStats;
+    $('#lvlPill').onclick = () => { LV.sfx.click(); goLobby(); setTimeout(() => { const q = document.querySelector('.prog'); q && q.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250); };
+    LV.on('quests', drawLevel); LV.on('mode', drawLevel); drawLevel();
     $('#btnRefill').onclick = () => { LV.sfx.click(); chipsModal(); };
     LV.on('balance', drawBalance);
     LV.on('balance', watchOut);
     drawBalance();
+  }
+
+  function drawLevel() {
+    const P = LV.quests.state(), pill = $('#lvlPill');
+    pill.hidden = !P; if (!P) return;
+    pill.querySelector('b').textContent = P.lvl;
+    pill.style.setProperty('--p', Math.round((P.xp / LV.quests.need(P.lvl)) * 100) + '%');
+    pill.classList.toggle('dot', LV.quests.claimable() > 0);
+  }
+
+  // ---------------------------------------------------------------- levels and quests
+  const QICON = { play: '▶', win: '★', mult: '✕', cash: '$', variety: '◆', streak: '⚡' };
+  function progPanel() {
+    const box = el('section', { class: 'prog' });
+    const draw = () => {
+      if (!box.isConnected && box.dataset.drawn) return LV.off('quests', draw);
+      box.dataset.drawn = 1;
+      const P = LV.quests.state(); if (!P) return;
+      const need = LV.quests.need(P.lvl);
+      box.innerHTML = '';
+      box.append(el('div', { class: 'prog-level' },
+        el('div', { class: 'lvl-badge', style: { '--p': Math.round((P.xp / need) * 100) + '%' } }, el('b', { text: P.lvl })),
+        el('div', { class: 'lvl-txt' },
+          el('span', { class: 'lvl-title', text: LV.quests.title(P.lvl) }),
+          el('div', { class: 'xp-bar' }, el('i', { style: { width: (P.xp / need) * 100 + '%' } })),
+          el('span', { class: 'xp-num', text: P.xp + ' / ' + need + ' XP · Level ' + (P.lvl + 1) + ' pays +' + LV.fmt(LV.quests.levelChips(P.lvl + 1)) }))));
+      box.append(el('div', { class: 'prog-head' }, el('h2', { text: 'Daily quests' }), el('span', { class: 'board-time', text: 'New in ' + fmtWait(LV.msToNextDay()) })));
+      const list = el('div', { class: 'quests' });
+      P.quests.forEach((q, i) => list.append(el('div', { class: 'quest' + (q.done ? ' done' : '') + (q.claimed ? ' claimed' : '') },
+        el('span', { class: 'q-ico', text: QICON[q.k] || '★' }),
+        el('div', { class: 'q-txt' }, el('b', { text: LV.quests.text(q) }),
+          el('div', { class: 'q-bar' }, el('i', { style: { width: (q.got / q.n) * 100 + '%' } })),
+          el('span', { text: q.got + ' / ' + q.n + ' · +' + q.xp + ' XP, +' + LV.fmt(q.chips) + ' chips' })),
+        q.claimed ? el('span', { class: 'q-ok', text: 'Claimed' })
+          : q.done ? el('button', { class: 'btn primary', text: 'Claim', onclick: (e) => { LV.audio.unlock(); const r = LV.quests.claim(i); if (!r) return; LV.toast('+' + r.xp + ' XP and +' + LV.fmt(r.chips) + ' chips', 'good'); LV.celebrate(e.currentTarget, 3); draw(); } })
+          : null)));
+      box.append(list);
+      box.append(el('p', { class: 'note', text: 'Every round gives 10 XP, a win gives 15. Bet size does not matter. Levels and quests are part of Classic mode.' }));
+    };
+    draw(); LV.on('quests', draw);
+    return box;
   }
 
   // ---------------------------------------------------------------- free chips
@@ -29,6 +72,7 @@
   const dayKeyNow = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   const fmtWait = (ms) => { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? h + 'h ' + m + 'm' : m + 'm'; };
   let closeChips = null;
+  const short = (c) => { const v = c / 100; return v >= 1000 ? (v / 1000) + 'K' : String(v); };
   function chipsModal(reason) {
     if (closeChips) closeChips();
     const s = LV.state(), open = Object.keys(s.active).length > 0;
@@ -47,7 +91,10 @@
       LV.mode() === 'compete' ? row('Daily re-buy', 'Reset your Compete wallet to ' + LV.fmt(LV.START) + ' once a day. Your best score is kept.', 'Re-buy', LV.canRebuy(), claim(LV.rebuy, LV.START, 'Compete wallet reset to ' + LV.fmt(LV.START)),
         open ? 'Finish open rounds first' : LV.competeInfo().rebuy === dayKeyNow() ? 'Used today' : 'Below ' + LV.fmt(LV.START)) : null,
       LV.mode() === 'compete' ? el('p', { class: 'note', text: 'Free refills and the daily bonus belong to Classic mode. Switch in the lobby.' }) : null,
-      LV.mode() === 'compete' ? null : row('Free chips', '+' + LV.fmt(LV.REFILL) + ' chips, as often as you like', 'Add', LV.canRefill(), claim(LV.refill, LV.REFILL, 'free chips added'), ''),
+      LV.mode() === 'compete' ? null : el('div', { class: 'fc-row ready fc-refill' },
+        el('div', { class: 'fc-top' }, el('span', { class: 'fc-ico', html: LV.icons.gift }),
+          el('div', { class: 'fc-txt' }, el('b', { text: 'Free chips' }), el('span', { text: 'Pick an amount from ' + LV.fmt(LV.REFILL) + ' to ' + LV.fmt(LV.REFILL_MAX) + ', as often as you like' }))),
+        el('div', { class: 'fc-amounts' }, LV.REFILL_STEPS.map((a) => el('button', { class: 'btn primary', text: '+' + short(a), onclick: claim(() => LV.refill(a), a, 'free chips added') })))),
       LV.mode() === 'compete' ? null : row('Daily bonus', '+' + LV.fmt(LV.DAILY) + ' chips once a day', 'Claim', LV.dailyReady(), claim(LV.claimDaily, LV.DAILY, 'daily bonus added'), 'Next in ' + fmtWait(LV.msToNextDay())),
       LV.ADS_ENABLED ? row('Watch a short ad', '+' + LV.fmt(LV.AD_BONUS) + ' chips, optional', 'Watch', LV.canAdRefill(), claim(LV.adRefill, LV.AD_BONUS, 'chips added'), 'When you are low on chips') : null,
       el('p', { class: 'note', text: 'Chips are always free and have no cash value.' }));
@@ -187,11 +234,12 @@
           el('div', { class: 'hero-stats' },
             el('div', { class: 'hstat' }, el('b', { text: LV.fmt(LV.shownBalance()) }), el('span', { text: 'Chips' })),
             el('div', { class: 'hstat' }, el('b', { text: s.bestMult ? LV.fmtMult(s.bestMult) : '-' }), el('span', { text: 'Best multi' })),
-            el('div', { class: 'hstat' }, el('b', { text: '95%' }), el('span', { text: 'Max bet of wallet' })),
+            el('div', { class: 'hstat' }, el('b', { text: 'No limit' }), el('span', { text: 'Max bet' })),
             LV.dailyReady()
               ? el('button', { class: 'daily-btn ready', html: LV.icons.gift + '<span><b>Daily bonus</b>Claim +' + LV.fmt(LV.DAILY) + '</span>', onclick: () => { LV.audio.unlock(); chipsModal(); } })
               : el('div', { class: 'daily-btn', html: LV.icons.gift + '<span><b>Daily bonus claimed</b>Next in ' + fmtWait(LV.msToNextDay()) + '</span>' })),
           el('div', { class: 'hero-chips' }, el('i'), el('i'), el('i'))),
+        compete ? null : progPanel(),
         el('div', { class: 'section-title' }, el('span', { text: 'Games' })),
         el('div', { class: 'grid' }, LV.games.map((g) => el('button', { class: 'card', style: { '--accent': g.color }, onclick: () => { LV.audio.unlock(); LV.sfx.click(); openGame(g); } },
           active[g.id] ? el('span', { class: 'card-live', text: 'ROUND OPEN' }) : null,
@@ -202,7 +250,7 @@
             el('div', { class: 'card-meta' }, g.cashout ? el('span', { class: 'badge cash', text: 'Cash out' }) : el('span', { class: 'badge', text: g.table ? 'Table game' : 'Instant' }), el('span', { class: 'badge max', text: 'Up to ' + g.max }))))
         )),
         el('div', { class: 'lobby-foot' }, el('span', { class: 'age', text: 'FREE' }),
-          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every result is random. The arcade games have a 1% house edge (99% return), Blackjack about 0.6% with perfect play and Roulette 2.7%. One round can stake at most 95% of your chips. Tap <b>Rules</b> inside a game to see its odds.' }))));
+          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every result is random. The arcade games have a 1% house edge (99% return), Blackjack about 0.6% with perfect play and Roulette 2.7%. In Compete one round can stake at most 95% of your chips; Classic has no bet limit. Tap <b>Rules</b> inside a game to see its odds.' }))));
     return root;
   }
 

@@ -9,14 +9,16 @@
   const LV = (window.LV = {});
   LV.EDGE = 0.01;              // 1% house edge on every game (99% RTP)
   LV.START = 100000;           // 1,000.00 chips for new players
-  LV.REFILL = 100000;          // free chips in Classic: 1000.00, any time
+  LV.REFILL = 100000;          // free chips in Classic: 1,000.00 by default, any time
+  LV.REFILL_MAX = 10000000;    // up to 100,000.00 in one refill
+  LV.REFILL_STEPS = [100000, 500000, 1000000, 2500000, 5000000, 10000000];
   LV.REFILL_BELOW = 10000;     // the free-chips screen opens by itself under 100.00
   LV.DAILY = 50000;            // daily bonus: 500.00 chips once per calendar day
   LV.ADS_ENABLED = false;      // Full Launch only: optional rewarded ad for extra chips
   LV.AD_BONUS = 50000;         // chips for watching a rewarded ad (500.00)
   LV.MIN_BET = 10;             // 0.10 chips
-  LV.MAX_SHARE = 0.95;         // one round can stake at most 95% of the wallet
-  LV.maxBet = (bal) => Math.floor(bal * LV.MAX_SHARE);
+  LV.MAX_SHARE = 0.95;         // Compete only: one round can stake at most 95% of the wallet
+  LV.maxBet = (bal) => (LV.mode && LV.mode() === 'compete' ? Math.floor(bal * LV.MAX_SHARE) : bal); // Classic: no limit
   const KEY = 'lucky-vault-v1';
 
   // ---------------------------------------------------------------- helpers
@@ -163,11 +165,11 @@
   let holdId = 0;
   LV.balance = () => S.balance;
   LV.shownBalance = () => { let h = 0; holds.forEach((x) => (h += x.v)); return S.balance - h; };
-  LV.reveal = (id) => { const x = holds.get(id); if (!x) return; holds.delete(id); LV.emit('balance', { reveal: true }); LV.emit('history', x.g); };
-  LV.revealAll = () => { if (holds.size) { holds.clear(); LV.emit('balance', { reveal: true }); LV.emit('history'); } };
+  LV.reveal = (id) => { const x = holds.get(id); if (!x) return; holds.delete(id); LV.emit('balance', { reveal: true }); LV.emit('history', x.g); LV.emit('revealed', id); };
+  LV.revealAll = () => { if (holds.size) { const ids = [...holds.keys()]; holds.clear(); LV.emit('balance', { reveal: true }); LV.emit('history'); ids.forEach((id) => LV.emit('revealed', id)); } };
 
   LV.pendingHolds = () => holds.size;
-  const dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
+  const dayKey = (LV.dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); });
   LV.dailyReady = () => LV.mode() === 'classic' && S.daily !== dayKey();
   LV.claimDaily = function () {
     sync();
@@ -186,10 +188,10 @@
     return true;
   };
   LV.canRefill = () => LV.mode() === 'classic';
-  LV.refill = function () {
+  LV.refill = function (amount = LV.REFILL) {
     sync();
-    if (!LV.canRefill()) return false;
-    S.balance += LV.REFILL; S.refills++; S.bonus = (S.bonus || 0) + LV.REFILL; save(); LV.emit('balance', { refill: true });
+    if (!LV.canRefill() || !Number.isInteger(amount) || amount < LV.REFILL || amount > LV.REFILL_MAX) return false;
+    S.balance += amount; S.refills++; S.bonus = (S.bonus || 0) + amount; save(); LV.emit('balance', { refill: true });
     return true;
   };
 
@@ -201,7 +203,7 @@
     if (!Number.isInteger(bet) || bet < LV.MIN_BET) return { error: 'Minimum bet is ' + LV.fmt(LV.MIN_BET) };
     if (bet > S.balance) return { error: 'Not enough chips' };
     const cap = LV.maxBet(S.balance);
-    if (bet > cap) return { error: 'You can bet at most 95% of your chips (' + LV.fmt(cap) + ')' };
+    if (bet > cap) return { error: 'In Compete you can bet at most 95% of your chips (' + LV.fmt(cap) + ')' };
     if (S.active[game]) return { error: 'Finish the current round first' };
     const r = { id: Date.now().toString(36) + LV.randInt(1e9).toString(36), game, bet, cap, data, t: Date.now(), persist: !!persist };
     S.balance -= bet;
@@ -254,6 +256,7 @@
     let hold = null;
     if (opts.hold) { hold = ++holdId; holds.set(hold, { v: pay, g: r.game, rid: r.id }); }
     r.pay = pay; r.hold = hold;
+    LV.emit('round', { game: r.game, bet: r.bet, pay, mult: r.bet ? pay / r.bet : 0, hold });
     LV.emit('balance', { settle: true, pay });
     if (!hold) LV.emit('history', r.game);
     return pay;
@@ -576,5 +579,5 @@
 
   LV.games = [];
   LV.register = (g) => LV.games.push(g);
-  LV.rulesFooter = '<p class="rules-risk"><b>Risk:</b> every result is random. You can lose your whole bet on any round, and past results do not change future odds. Lucky Vault uses virtual chips only. They have no cash value and cannot be bought, sold or withdrawn. One round can stake at most 95% of your chips.</p>';
+  LV.rulesFooter = '<p class="rules-risk"><b>Risk:</b> every result is random. You can lose your whole bet on any round, and past results do not change future odds. Lucky Vault uses virtual chips only. They have no cash value and cannot be bought, sold or withdrawn. In Compete, one round can stake at most 95% of your chips. Classic has no limit.</p>';
 })();
