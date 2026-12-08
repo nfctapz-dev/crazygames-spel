@@ -183,7 +183,7 @@
       goLobby(true);
     } }, el('span', { class: 'mt-ico', html: icon }), el('span', { class: 'mt-txt' }, el('b', { text: title }), el('span', { text: text })), m === id ? el('span', { class: 'mt-on', text: 'Playing' }) : el('span', { class: 'mt-go', text: 'Switch' }));
     return el('div', { class: 'mode-switch' },
-      tile('classic', 'Classic', 'Play freely. Add 1,000 free chips any time.', LV.icons.chip),
+      tile('classic', 'Classic', 'No bet limit, levels and daily quests. Free chips any time.', LV.icons.chip),
       tile('compete', 'Compete', 'Weekly race for the biggest wallet against other players.', TROPHY));
   }
   function boardPanel() {
@@ -198,22 +198,8 @@
       box.append(el('div', { class: 'board-me' },
         el('div', null, el('b', { text: LV.fmt(c.balance) }), el('span', { text: 'Wallet now' })),
         el('div', null, el('b', { text: LV.fmt(c.best) }), el('span', { text: 'Your score (best this week)' }))));
-      if (B.source === 'shared') {
-        const rows = B.ranked();
-        if (B.status === 'loading' && !rows.length) box.append(el('p', { class: 'note', text: 'Loading the leaderboard…' }));
-        else if (B.status === 'error' || B.status === 'slow') box.append(el('p', { class: 'note', text: 'The leaderboard can\'t be reached right now. Your score is kept and sent when it can.' }));
-        else if (!rows.length) box.append(el('p', { class: 'note', text: 'No scores yet this week. Play a round to get on the board.' }));
-        const list = el('ol', { class: 'board-list' });
-        rows.slice(0, 20).forEach((r, i) => list.append(el('li', { class: r.id === B.me ? 'me' : '' }, el('span', { class: 'bl-rank', text: i + 1 }), el('span', { class: 'bl-name', text: B.name(r.id) }), el('span', { class: 'bl-score', text: r.best.toLocaleString('en-US') }))));
-        const myIdx = rows.findIndex((r) => r.id === B.me);
-        if (myIdx >= 20) list.append(el('li', { class: 'me' }, el('span', { class: 'bl-rank', text: myIdx + 1 }), el('span', { class: 'bl-name', text: 'You' }), el('span', { class: 'bl-score', text: rows[myIdx].best.toLocaleString('en-US') })));
-        if (rows.length) box.append(list);
-        if (!B.canWrite) box.append(el('p', { class: 'note', text: 'Your score could not be posted. Ask the owner of this link for edit access to join the board.' }));
-      } else if (B.source === 'crazygames') {
-        box.append(el('p', { class: 'note', text: 'Your best wallet is sent to the CrazyGames weekly leaderboard. See your rank on the game page.' }));
-      } else {
-        box.append(el('p', { class: 'note', text: 'The shared leaderboard is not connected here. Your weekly score is still tracked.' }));
-      }
+      // The shared ranking is not live yet: show a placeholder instead of the list.
+      box.append(el('div', { class: 'board-soon' }, el('b', { text: 'Leaderboard coming soon' }), el('span', { text: 'Your weekly best is already being tracked, so it counts when the leaderboard opens.' })));
       box.append(el('p', { class: 'board-rules', text: 'Everyone starts the week with ' + LV.fmt(LV.START) + ' chips. No refills or daily bonus in Compete. If you run low you get one re-buy to ' + LV.fmt(LV.START) + ' per day. Your score is the biggest wallet you reach before Monday 09:00 UTC.' }));
     };
     draw(); LV.on('board', draw); LV.on('balance', draw);

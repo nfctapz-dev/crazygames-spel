@@ -629,3 +629,6 @@ input, select { font: inherit; color: inherit; }
   #topbar .icon-btn, #topbar .balance-pill { height: 34px; } #topbar .icon-btn { width: 34px; }
   .logo-b { display: none; }
 }
+.board-soon { margin: 12px 0 4px; padding: 18px 16px; border-radius: 14px; border: 1px dashed #9b6bff88; background: #0b0f24aa; display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center; }
+.board-soon b { font-family: var(--head); font-size: 20px; letter-spacing: 1px; color: #e2d2ff; text-transform: uppercase; }
+.board-soon span { font-size: 14px; color: var(--dim); }
