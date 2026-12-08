@@ -67,7 +67,7 @@
   }
 
   // ---------------------------------------------------------------- free chips
-  // One place for every free-chip source: refill when low, daily bonus and
+  // One place for every free-chip source: refills in Classic, the Compete re-buy and
   // (Full Launch only) an optional rewarded ad. Opens by itself when chips run low.
   const dayKeyNow = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
   const fmtWait = (ms) => { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? h + 'h ' + m + 'm' : m + 'm'; };
@@ -90,12 +90,11 @@
       reason === 'out' ? el('p', { class: 'fc-lead', html: 'You are down to <b>' + LV.fmt(LV.shownBalance()) + '</b> chips. ' + (s.stats.bets ? 'So far: ' + s.stats.bets + (s.stats.bets === 1 ? ' round' : ' rounds') + (s.stats.bestMult ? ', best multiplier <b>' + LV.fmtMult(s.stats.bestMult) + '</b>, biggest profit <b>' + LV.fmt(s.stats.bestWin) + '</b>' : '') + '.' : '') + ' Grab free chips below and keep playing.' }) : null,
       LV.mode() === 'compete' ? row('Daily re-buy', 'Reset your Compete wallet to ' + LV.fmt(LV.START) + ' once a day. Your best score is kept.', 'Re-buy', LV.canRebuy(), claim(LV.rebuy, LV.START, 'Compete wallet reset to ' + LV.fmt(LV.START)),
         open ? 'Finish open rounds first' : LV.competeInfo().rebuy === dayKeyNow() ? 'Used today' : 'Below ' + LV.fmt(LV.START)) : null,
-      LV.mode() === 'compete' ? el('p', { class: 'note', text: 'Free refills and the daily bonus belong to Classic mode. Switch in the lobby.' }) : null,
+      LV.mode() === 'compete' ? el('p', { class: 'note', text: 'Free chips belong to Classic mode. Switch in the lobby.' }) : null,
       LV.mode() === 'compete' ? null : el('div', { class: 'fc-row ready fc-refill' },
         el('div', { class: 'fc-top' }, el('span', { class: 'fc-ico', html: LV.icons.gift }),
           el('div', { class: 'fc-txt' }, el('b', { text: 'Free chips' }), el('span', { text: 'Pick an amount from ' + LV.fmt(LV.REFILL) + ' to ' + LV.fmt(LV.REFILL_MAX) + ', as often as you like' }))),
         el('div', { class: 'fc-amounts' }, LV.REFILL_STEPS.map((a) => el('button', { class: 'btn primary', text: '+' + short(a), onclick: claim(() => LV.refill(a), a, 'free chips added') })))),
-      LV.mode() === 'compete' ? null : row('Daily bonus', '+' + LV.fmt(LV.DAILY) + ' chips once a day', 'Claim', LV.dailyReady(), claim(LV.claimDaily, LV.DAILY, 'daily bonus added'), 'Next in ' + fmtWait(LV.msToNextDay())),
       LV.ADS_ENABLED ? row('Watch a short ad', '+' + LV.fmt(LV.AD_BONUS) + ' chips, optional', 'Watch', LV.canAdRefill(), claim(LV.adRefill, LV.AD_BONUS, 'chips added'), 'When you are low on chips') : null,
       el('p', { class: 'note', text: 'Chips are always free and have no cash value.' }));
     closeChips = LV.modal(reason === 'out' ? 'Running out of chips' : 'Free chips', body);
@@ -200,7 +199,7 @@
         el('div', null, el('b', { text: LV.fmt(c.best) }), el('span', { text: 'Your score (best this week)' }))));
       // The shared ranking is not live yet: show a placeholder instead of the list.
       box.append(el('div', { class: 'board-soon' }, el('b', { text: 'Leaderboard coming soon' }), el('span', { text: 'Your weekly best is already being tracked, so it counts when the leaderboard opens.' })));
-      box.append(el('p', { class: 'board-rules', text: 'Everyone starts the week with ' + LV.fmt(LV.START) + ' chips. No refills or daily bonus in Compete. If you run low you get one re-buy to ' + LV.fmt(LV.START) + ' per day. Your score is the biggest wallet you reach before Monday 09:00 UTC.' }));
+      box.append(el('p', { class: 'board-rules', text: 'Everyone starts the week with ' + LV.fmt(LV.START) + ' chips. No free chips in Compete. If you run low you get one re-buy to ' + LV.fmt(LV.START) + ' per day. Your score is the biggest wallet you reach before Monday 09:00 UTC.' }));
     };
     draw(); LV.on('board', draw); LV.on('balance', draw);
     return box;
@@ -220,10 +219,7 @@
           el('div', { class: 'hero-stats' },
             el('div', { class: 'hstat' }, el('b', { text: LV.fmt(LV.shownBalance()) }), el('span', { text: 'Chips' })),
             el('div', { class: 'hstat' }, el('b', { text: s.bestMult ? LV.fmtMult(s.bestMult) : '-' }), el('span', { text: 'Best multi' })),
-            el('div', { class: 'hstat' }, el('b', { text: 'No limit' }), el('span', { text: 'Max bet' })),
-            LV.dailyReady()
-              ? el('button', { class: 'daily-btn ready', html: LV.icons.gift + '<span><b>Daily bonus</b>Claim +' + LV.fmt(LV.DAILY) + '</span>', onclick: () => { LV.audio.unlock(); chipsModal(); } })
-              : el('div', { class: 'daily-btn', html: LV.icons.gift + '<span><b>Daily bonus claimed</b>Next in ' + fmtWait(LV.msToNextDay()) + '</span>' })),
+            el('div', { class: 'hstat' }, el('b', { text: 'No limit' }), el('span', { text: 'Max bet' }))),
           el('div', { class: 'hero-chips' }, el('i'), el('i'), el('i'))),
         compete ? null : progPanel(),
         el('div', { class: 'section-title' }, el('span', { text: 'Games' })),
@@ -301,7 +297,6 @@
     LV.board.init();
     setInterval(() => { if (LV.ensureSeason() && !current) goLobby(true); }, 60000);
     goLobby(true);
-    if (LV.dailyReady()) setTimeout(() => LV.toast('Your daily bonus of ' + LV.fmt(LV.DAILY) + ' chips is ready. Tap the gift in the lobby.', 'good', 3600), 800);
     window.addEventListener('pointerdown', () => LV.audio.unlock(), { once: true });
     CG.loadingStop();
   })();

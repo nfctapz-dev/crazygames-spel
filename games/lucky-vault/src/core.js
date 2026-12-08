@@ -106,7 +106,7 @@
   LV.save = save;
 
   // ---------------------------------------------------------------- modes
-  // Classic: free chips, refills and daily bonus. Compete: a separate wallet
+  // Classic: free chips any time, no bet limit, levels and quests. Compete: a separate wallet
   // that starts at 1,000 every week (Monday 09:00 UTC, same as the CrazyGames
   // leaderboard season). No refills or bonus there, one re-buy per day, and
   // the score is the biggest wallet reached during the week.
@@ -170,7 +170,8 @@
 
   LV.pendingHolds = () => holds.size;
   const dayKey = (LV.dayKey = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); });
-  LV.dailyReady = () => LV.mode() === 'classic' && S.daily !== dayKey();
+  LV.DAILY_ENABLED = false;    // the daily bonus was removed (Classic has free refills any time)
+  LV.dailyReady = () => LV.DAILY_ENABLED && LV.mode() === 'classic' && S.daily !== dayKey();
   LV.claimDaily = function () {
     sync();
     if (!LV.dailyReady()) return false;
