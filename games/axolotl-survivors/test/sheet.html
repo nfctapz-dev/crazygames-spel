@@ -1,5 +1,5 @@
 <!doctype html><html><head><meta charset="utf-8"><title>art sheet</title>
-<style>body{margin:0;background:#2aa7c9;font:12px sans-serif;color:#fff} canvas{display:block}</style></head><body>
+<style>@font-face{font-family:'Lilita One';src:url(../fonts/lilita-one-latin-400-normal.woff2) format('woff2')}@font-face{font-family:'Fredoka';font-weight:600;src:url(../fonts/fredoka-latin-600-normal.woff2) format('woff2')}body{margin:0;background:#2aa7c9;font:12px sans-serif;color:#fff} canvas{display:block}</style></head><body>
 <canvas id="cv"></canvas>
 <script src="../src/util.js"></script><script src="../src/data.js"></script>
 <script src="../src/art.js"></script>
@@ -9,7 +9,7 @@ const q = new URLSearchParams(location.search), what = q.get('what') || 'axo';
 const cv = document.getElementById('cv'), c = cv.getContext('2d');
 const AXA = AX.Art, D = AX.D;
 function load(list, done) { if (!list.length) return done(); const s = document.createElement('script'); s.src = '../src/' + list[0]; s.onload = () => load(list.slice(1), done); s.onerror = () => load(list.slice(1), done); document.body.appendChild(s); }
-load(['art-enemies.js', 'art-items.js', 'art-world.js'], () => { try { draw(); } catch (e) { document.title = 'ERR ' + e.message; console.error(e); } document.body.setAttribute('data-done', '1'); });
+load(['art-enemies.js', 'art-items.js', 'art-world.js'], async () => { try { await document.fonts.load('20px "Lilita One"'); await document.fonts.load('600 20px "Fredoka"'); draw(); } catch (e) { document.title = 'ERR ' + e.message; console.error(e); } document.body.setAttribute('data-done', '1'); });
 function label(t, x, y) { c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText(t, x, y); }
 function draw() {
   const W = +(q.get('w') || 1500), H = +(q.get('h') || 900);
