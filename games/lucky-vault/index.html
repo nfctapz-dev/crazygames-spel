@@ -10,40 +10,38 @@
 </head>
 <body>
   <div id="app">
-    <header id="topbar">
-      <button id="btnHome" class="icon-btn" aria-label="Back to lobby" hidden></button>
-      <div class="logo" id="logo"><span class="logo-mark"></span><span class="logo-a">LUCKY</span><span class="logo-b">VAULT</span></div>
-      <div class="top-right">
-        <button class="lvl-pill" id="lvlPill" aria-label="Level and quests" hidden><b>1</b></button>
-        <div class="balance-pill" id="balancePill">
-          <span class="mode-tag">COMPETE</span><span class="chip-ico" id="balIco"></span>
-          <span id="balance">0.00</span>
-          <button id="btnRefill" class="refill-btn" aria-label="Free chips"></button>
-        </div>
-        <button id="btnStats" class="icon-btn" aria-label="Stats"></button>
-        <button id="btnSound" class="icon-btn" aria-label="Sound"></button>
+    <canvas id="stage"></canvas>
+
+    <header id="hud" hidden>
+      <button id="btnPause" class="icon-btn" aria-label="Pause"></button>
+      <div class="hud-title"><small id="hudKind">VAULT</small><b id="hudLevel">1</b></div>
+      <div class="hud-right">
+        <div id="fuses" class="fuses" aria-label="Fuses left"></div>
+        <div class="coin-pill"><span class="coin-ico"></span><span id="hudCoins">0</span></div>
       </div>
     </header>
-    <main id="view"></main>
+    <div id="hint" class="hint" hidden></div>
+
+    <section id="menu" class="screen" hidden>
+      <div class="menu-inner">
+        <div class="title"><span class="t1">LUCKY</span><span class="t2">VAULT</span></div>
+        <p class="tagline">Crack the lock. Open the vault. Grab the loot.</p>
+        <button id="btnPlay" class="btn big gold"><span id="playLabel">PLAY</span><small id="playSub">Vault 1</small></button>
+        <div class="menu-row">
+          <button id="btnVaults" class="btn ghost">Vaults</button>
+          <button id="btnSkins" class="btn ghost">Dials</button>
+          <button id="btnSound" class="btn ghost square" aria-label="Sound"></button>
+        </div>
+        <div class="menu-stats"><span><span class="coin-ico"></span><b id="menuCoins">0</b></span><span><span class="star-ico"></span><b id="menuStars">0</b></span><span><span class="gem-ico"></span><b id="menuGems">0</b></span></div>
+      </div>
+    </section>
+
+    <section id="panel" class="screen dim" hidden><div class="card" id="panelCard"></div></section>
   </div>
-  <canvas id="fx"></canvas>
-  <div id="toasts"></div>
-  <div id="modal" hidden></div>
   <noscript>Lucky Vault needs JavaScript.</noscript>
   <script src="lib/cg.js"></script>
   <script src="src/core.js"></script>
-  <script src="src/board.js"></script>
-  <script src="src/quests.js"></script>
-  <script src="src/games/mines.js"></script>
-  <script src="src/games/crash.js"></script>
-  <script src="src/games/dice.js"></script>
-  <script src="src/games/hilo.js"></script>
-  <script src="src/games/tower.js"></script>
-  <script src="src/games/drop.js"></script>
-  <script src="src/games/wheel.js"></script>
-  <script src="src/games/limbo.js"></script>
-  <script src="src/games/blackjack.js"></script>
-  <script src="src/games/roulette.js"></script>
+  <script src="src/vault.js"></script>
   <script src="src/app.js"></script>
 </body>
 </html>

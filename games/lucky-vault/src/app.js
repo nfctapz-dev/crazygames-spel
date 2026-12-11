@@ -1,308 +1,229 @@
-// App shell: boot, top bar, lobby and switching between games.
+// App: boot, menu, HUD and the panels between vaults.
 (function () {
-  const { el, $ } = LV;
-  const view = $('#view');
-  let current = null; // { game, inst, root }
+  const { $, el, fmt } = LV;
+  const V = LV.Vault;
+  let S, level = 1, playing = false, panelOpen = null;
 
-  // ---------------------------------------------------------------- top bar
-  function initTopbar() {
-    $('#btnHome').innerHTML = LV.icons.back;
-    $('#balIco').innerHTML = LV.icons.chip;
-    $('#btnRefill').innerHTML = LV.icons.plus;
-    $('#btnStats').innerHTML = LV.icons.stats;
-    const snd = $('#btnSound');
-    const drawSnd = () => { snd.innerHTML = LV.setting('sound') ? LV.icons.soundOn : LV.icons.soundOff; };
-    drawSnd();
-    snd.onclick = () => { LV.setting('sound', !LV.setting('sound')); LV.audio.apply(); drawSnd(); LV.sfx.click(); };
-    $('#btnHome').onclick = () => goLobby();
-    $('#logo').onclick = () => goLobby();
-    $('#btnStats').onclick = showStats;
-    $('#lvlPill').onclick = () => { LV.sfx.click(); goLobby(); setTimeout(() => { const q = document.querySelector('.prog'); q && q.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 250); };
-    LV.on('quests', drawLevel); LV.on('mode', drawLevel); drawLevel();
-    $('#btnRefill').onclick = () => { LV.sfx.click(); chipsModal(); };
-    LV.on('balance', drawBalance);
-    LV.on('balance', watchOut);
-    drawBalance();
+  const ICON = {
+    pause: '<svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>',
+    soundOn: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>',
+    soundOff: '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M17 9l5 6M22 9l-5 6"/></svg>',
+  };
+
+  // ---------------------------------------------------------------- HUD
+  function hudCoins(pulse) {
+    const st = V.state();
+    $('#hudCoins').textContent = fmt(S.coins + (playing && st ? st.coins : 0));
+    if (pulse) { const p = $('.coin-pill'); p.classList.remove('pulse'); void p.offsetWidth; p.classList.add('pulse'); }
+  }
+  function hudFuses(blown) {
+    const st = V.state(), box = $('#fuses');
+    box.hidden = V.cfg.rush;
+    box.innerHTML = '';
+    for (let i = 0; i < 3; i++) box.append(el('i', { class: 'fuse' + (i >= st.fuses ? ' off' : '') + (blown && i === st.fuses ? ' blow' : '') }));
+  }
+  function hint(html, ms) {
+    const h = $('#hint');
+    clearTimeout(hint.t);
+    if (!html) { h.hidden = true; return; }
+    h.innerHTML = html; h.hidden = false; h.style.animation = 'none'; void h.offsetWidth; h.style.animation = '';
+    if (ms) hint.t = setTimeout(() => { h.hidden = true; }, ms);
+  }
+  function soundIcon() { $('#btnSound').innerHTML = S.sound ? ICON.soundOn : ICON.soundOff; }
+
+  // ---------------------------------------------------------------- flow
+  function showMenu() {
+    playing = false; CG.gameplayStop(); closePanel();
+    V.paused = false; V.idle();
+    $('#hud').hidden = true; hint(null);
+    $('#menu').hidden = false;
+    const L = S.unlocked;
+    $('#playLabel').textContent = S.plays ? 'CONTINUE' : 'PLAY';
+    $('#playSub').textContent = (V.config(L).rush ? 'Gold Rush ' : 'Vault ') + L;
+    $('#menuCoins').textContent = fmt(S.coins); $('#menuStars').textContent = LV.starsTotal(); $('#menuGems').textContent = fmt(S.gems);
+    setTimeout(() => $('#btnPlay').focus({ preventScroll: true }), 50);
   }
 
-  function drawLevel() {
-    const P = LV.quests.state(), pill = $('#lvlPill');
-    pill.hidden = !P; if (!P) return;
-    pill.querySelector('b').textContent = P.lvl;
-    pill.style.setProperty('--p', Math.round((P.xp / LV.quests.need(P.lvl)) * 100) + '%');
-    pill.classList.toggle('dot', LV.quests.claimable() > 0);
+  function startLevel(L) {
+    level = L; closePanel(); $('#menu').hidden = true;
+    V.paused = false; LV.audio.paused = false; LV.audio.apply();
+    V.load(L); playing = true;
+    $('#hud').hidden = false;
+    $('#hudLevel').textContent = L;
+    $('#hudKind').textContent = V.cfg.rush ? 'GOLD RUSH' : 'VAULT';
+    $('.hud-title').classList.toggle('rush', V.cfg.rush);
+    hudFuses(); hudCoins();
+    if (V.cfg.rush) hint('<b>Gold Rush!</b> Crack as many pins as you can in 15 seconds. Tap to start');
+    else if (L === 1) hint('Tap or press <kbd>SPACE</kbd> when the pick is on the <b>gold pin</b>');
+    else if (L === 2) hint('Grab a <b style="color:#2fd8ff">gem</b> the same way. Gems are optional, they never cost a fuse');
+    else if (L === 4) hint('Two pins in a row: crack both before the pick turns', 4000);
+    else if (L === 7) hint('Some pins slide. Watch the arrows', 4000);
+    else hint('Tap to start', 1600);
   }
 
-  // ---------------------------------------------------------------- levels and quests
-  const QICON = { play: '▶', win: '★', mult: '✕', cash: '$', variety: '◆', streak: '⚡' };
-  function progPanel() {
-    const box = el('section', { class: 'prog' });
-    const draw = () => {
-      if (!box.isConnected && box.dataset.drawn) return LV.off('quests', draw);
-      box.dataset.drawn = 1;
-      const P = LV.quests.state(); if (!P) return;
-      const need = LV.quests.need(P.lvl);
-      box.innerHTML = '';
-      box.append(el('div', { class: 'prog-level' },
-        el('div', { class: 'lvl-badge', style: { '--p': Math.round((P.xp / need) * 100) + '%' } }, el('b', { text: P.lvl })),
-        el('div', { class: 'lvl-txt' },
-          el('span', { class: 'lvl-title', text: LV.quests.title(P.lvl) }),
-          el('div', { class: 'xp-bar' }, el('i', { style: { width: (P.xp / need) * 100 + '%' } })),
-          el('span', { class: 'xp-num', text: P.xp + ' / ' + need + ' XP · Level ' + (P.lvl + 1) + ' pays +' + LV.fmt(LV.quests.levelChips(P.lvl + 1)) }))));
-      box.append(el('div', { class: 'prog-head' }, el('h2', { text: 'Daily quests' }), el('span', { class: 'board-time', text: 'New in ' + fmtWait(LV.msToNextDay()) })));
-      const list = el('div', { class: 'quests' });
-      P.quests.forEach((q, i) => list.append(el('div', { class: 'quest' + (q.done ? ' done' : '') + (q.claimed ? ' claimed' : '') },
-        el('span', { class: 'q-ico', text: QICON[q.k] || '★' }),
-        el('div', { class: 'q-txt' }, el('b', { text: LV.quests.text(q) }),
-          el('div', { class: 'q-bar' }, el('i', { style: { width: (q.got / q.n) * 100 + '%' } })),
-          el('span', { text: q.got + ' / ' + q.n + ' · +' + q.xp + ' XP, +' + LV.fmt(q.chips) + ' chips' })),
-        q.claimed ? el('span', { class: 'q-ok', text: 'Claimed' })
-          : q.done ? el('button', { class: 'btn primary', text: 'Claim', onclick: (e) => { LV.audio.unlock(); const r = LV.quests.claim(i); if (!r) return; LV.toast('+' + r.xp + ' XP and +' + LV.fmt(r.chips) + ' chips', 'good'); LV.celebrate(e.currentTarget, 3); draw(); } })
-          : null)));
-      box.append(list);
-      box.append(el('p', { class: 'note', text: 'Every round gives 10 XP, a win gives 15. Bet size does not matter. Levels and quests are part of Classic mode.' }));
-    };
-    draw(); LV.on('quests', draw);
-    return box;
-  }
+  V.on((type, d) => {
+    if (type === 'start') { CG.gameplayStart(); if (level > 2 && !V.cfg.rush) hint(null); else if (V.cfg.rush) hint(null); }
+    if (type === 'crack') { hudCoins(true); if (level <= 2) hint(null); }
+    if (type === 'gem') { hudCoins(); if (level === 2) hint(null); }
+    if (type === 'miss') { hudFuses(true); if (V.cfg.rush) return; if (level === 1 && d.fuses > 0) hint(d.why === 'pass' ? 'Too late! Tap <b>while</b> the pick touches the gold pin' : 'Too early! Wait until the pick is on the gold pin', 2600); }
+    if (type === 'opening') { CG.gameplayStop(); hint(null); }
+    if (type === 'win' || type === 'rushEnd') finish(d, true);
+    if (type === 'fail') finish(d, false);
+  });
 
-  // ---------------------------------------------------------------- free chips
-  // One place for every free-chip source: refills in Classic, the Compete re-buy and
-  // (Full Launch only) an optional rewarded ad. Opens by itself when chips run low.
-  const dayKeyNow = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
-  const fmtWait = (ms) => { const h = Math.floor(ms / 3600000), m = Math.ceil((ms % 3600000) / 60000); return h ? h + 'h ' + m + 'm' : m + 'm'; };
-  let closeChips = null;
-  const short = (c) => { const v = c / 100; return v >= 1000 ? (v / 1000) + 'K' : String(v); };
-  function chipsModal(reason) {
-    if (closeChips) closeChips();
-    const s = LV.state(), open = Object.keys(s.active).length > 0;
-    const claim = (fn, amount, label) => async () => {
-      const ok = await fn();
-      if (!ok) { LV.sfx.error(); return; }
-      LV.toast('+' + LV.fmt(amount) + ' ' + label, 'good'); LV.celebrate($('#balancePill'), 3);
-      closeChips && closeChips(); if (!current) goLobby(true);
-    };
-    const row = (title, sub, btnLabel, enabled, onClick, note) => el('div', { class: 'fc-row' + (enabled ? ' ready' : '') },
-      el('span', { class: 'fc-ico', html: LV.icons.gift }),
-      el('div', { class: 'fc-txt' }, el('b', { text: title }), el('span', { text: sub })),
-      enabled ? el('button', { class: 'btn primary', text: btnLabel, onclick: onClick }) : el('span', { class: 'fc-note', text: note }));
-    const body = el('div', { class: 'fc' },
-      reason === 'out' ? el('p', { class: 'fc-lead', html: 'You are down to <b>' + LV.fmt(LV.shownBalance()) + '</b> chips. ' + (s.stats.bets ? 'So far: ' + s.stats.bets + (s.stats.bets === 1 ? ' round' : ' rounds') + (s.stats.bestMult ? ', best multiplier <b>' + LV.fmtMult(s.stats.bestMult) + '</b>, biggest profit <b>' + LV.fmt(s.stats.bestWin) + '</b>' : '') + '.' : '') + ' Grab free chips below and keep playing.' }) : null,
-      LV.mode() === 'compete' ? row('Daily re-buy', 'Reset your Compete wallet to ' + LV.fmt(LV.START) + ' once a day. Your best score is kept.', 'Re-buy', LV.canRebuy(), claim(LV.rebuy, LV.START, 'Compete wallet reset to ' + LV.fmt(LV.START)),
-        open ? 'Finish open rounds first' : LV.competeInfo().rebuy === dayKeyNow() ? 'Used today' : 'Below ' + LV.fmt(LV.START)) : null,
-      LV.mode() === 'compete' ? el('p', { class: 'note', text: 'Free chips belong to Classic mode. Switch in the lobby.' }) : null,
-      LV.mode() === 'compete' ? null : el('div', { class: 'fc-row ready fc-refill' },
-        el('div', { class: 'fc-top' }, el('span', { class: 'fc-ico', html: LV.icons.gift }),
-          el('div', { class: 'fc-txt' }, el('b', { text: 'Free chips' }), el('span', { text: 'Pick an amount from ' + LV.fmt(LV.REFILL) + ' to ' + LV.fmt(LV.REFILL_MAX) + ', as often as you like' }))),
-        el('div', { class: 'fc-amounts' }, LV.REFILL_STEPS.map((a) => el('button', { class: 'btn primary', text: '+' + short(a), onclick: claim(() => LV.refill(a), a, 'free chips added') })))),
-      LV.ADS_ENABLED ? row('Watch a short ad', '+' + LV.fmt(LV.AD_BONUS) + ' chips, optional', 'Watch', LV.canAdRefill(), claim(LV.adRefill, LV.AD_BONUS, 'chips added'), 'When you are low on chips') : null,
-      el('p', { class: 'note', text: 'Chips are always free and have no cash value.' }));
-    closeChips = LV.modal(reason === 'out' ? 'Running out of chips' : 'Free chips', body);
-    const c = closeChips; closeChips = () => { c(); closeChips = null; };
-  }
-  LV.chipsModal = chipsModal;
-
-  // Show the free-chips screen once each time the balance drops below the refill line.
-  let outShown = false;
-  // Waits until nothing is in play: no open round, no result still animating.
-  let outTimer = 0;
-  const busy = () => Object.keys(LV.state().active).length > 0 || LV.pendingHolds() > 0 || !!(current && current.inst.canLeave && !current.inst.canLeave());
-  function watchOut() {
-    if (LV.shownBalance() >= LV.REFILL_BELOW) { outShown = false; clearTimeout(outTimer); return; }
-    if (outShown) return;
-    clearTimeout(outTimer);
-    const check = () => {
-      if (outShown || LV.shownBalance() >= LV.REFILL_BELOW || !(LV.canRefill() || LV.canRebuy())) return;
-      if (busy() || !$('#modal').hidden) { outTimer = setTimeout(check, 700); return; }
-      outShown = true; chipsModal('out');
-    };
-    outTimer = setTimeout(check, 1200);
-  }
-
-  let shown = null, anim = 0;
-  function drawBalance(ev) {
-    const target = LV.shownBalance();
-    const b = $('#balance');
-    const free = LV.canRefill() || LV.dailyReady() || LV.canRebuy();
-    $('#btnRefill').classList.toggle('off', !free);
-    $('#btnRefill').classList.toggle('dot', LV.dailyReady() || LV.canRebuy() || (LV.canRefill() && target < LV.REFILL_BELOW));
-    $('#balancePill').classList.toggle('compete', LV.mode() === 'compete');
-    if (shown === null || !ev || (ev && ev.bet) || target < shown) {
-      $('#balancePill').classList.toggle('down', !!(ev && ev.bet));
-      setTimeout(() => $('#balancePill').classList.remove('down'), 300);
-      cancelAnimationFrame(anim); shown = target; b.textContent = LV.fmt(target); return;
+  function finish(r, won) {
+    playing = false; CG.gameplayStop();
+    S.plays++;
+    S.coins += r.coins; S.gems += r.gems;
+    if (won) {
+      S.stars[r.level] = Math.max(S.stars[r.level] || 0, r.stars);
+      S.unlocked = Math.max(S.unlocked, r.level + 1);
+      if (r.stars === 3) CG.happytime();
     }
-    // count up wins
-    const from = shown, t0 = performance.now(), dur = 600;
-    cancelAnimationFrame(anim);
-    const step = (t) => {
-      const k = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      shown = Math.round(from + (target - from) * e); b.textContent = LV.fmt(shown);
-      if (k < 1) anim = requestAnimationFrame(step); else shown = target;
-    };
-    anim = requestAnimationFrame(step);
+    LV.save();
+    hudCoins();
+    won ? showWin(r) : showFail(r);
   }
 
-  function showStats() {
-    LV.sfx.click();
-    const s = LV.state().stats;
-    const rtp = s.wagered ? (s.paid / s.wagered * 100).toFixed(2) + '%' : '-';
-    const body = el('div', null,
-      el('p', { text: 'Your Lucky Vault record on this device.' }),
-      el('div', { class: 'stat-grid' },
-        ...[['Balance', LV.fmt(LV.shownBalance())], ['Bets placed', s.bets.toLocaleString('en-US')], ['Total wagered', LV.fmt(s.wagered)], ['Total returned', LV.fmt(s.paid)],
-          ['Your return', rtp], ['Biggest profit', LV.fmt(s.bestWin)], ['Best multiplier', s.bestMult ? LV.fmtMult(s.bestMult) : '-'], ['Free chips received', LV.fmt(LV.state().bonus || 0)]]
-          .map(([k, v]) => el('div', null, el('b', { text: v }), el('span', { text: k })))),
-      el('h3', { text: 'Recent bets' }),
-      recentTable());
-    LV.modal('Stats', body, { actions: (close) => [
-      el('button', { class: 'btn danger', text: 'Reset progress', onclick: () => {
-        if (Object.keys(LV.state().active).length) { LV.toast('Finish your open rounds first'); return; }
-        close(); setTimeout(() => LV.modal('Reset progress?', '<p>This sets your balance back to ' + LV.fmt(LV.START) + ' chips and clears your stats and history.</p>', { actions: (c2) => [
-          el('button', { class: 'btn', text: 'Cancel', onclick: c2 }),
-          el('button', { class: 'btn danger', text: 'Reset', onclick: () => { LV.reset(); c2(); LV.toast('Progress reset', 'good'); if (!current) goLobby(true); } })] }), 260);
-      } }),
-      el('button', { class: 'btn primary', text: 'Close', onclick: close })] });
+  // ---------------------------------------------------------------- panels
+  function openPanel(name, nodes, wide) {
+    const card = $('#panelCard');
+    card.className = 'card' + (wide ? ' wide' : ''); card.innerHTML = ''; card.append(...nodes);
+    card.style.animation = 'none'; void card.offsetWidth; card.style.animation = '';
+    $('#panel').hidden = false; panelOpen = name;
+    const prim = card.querySelector('.btn.gold, .btn.green'); if (prim) setTimeout(() => prim.focus({ preventScroll: true }), 30);
   }
-  function recentTable() {
-    const h = LV.state().history.slice(0, 15);
-    if (!h.length) return el('p', { class: 'note', text: 'No bets yet.' });
-    const name = (id) => (LV.games.find((g) => g.id === id) || { name: id }).name;
-    return el('table', null, el('tr', null, el('th', { text: 'Game' }), el('th', { text: 'Bet' }), el('th', { text: 'Multi' }), el('th', { text: 'Payout' })),
-      ...h.map((r) => el('tr', null, el('td', { text: name(r.g) }), el('td', { text: LV.fmt(r.b) }), el('td', { text: r.p ? LV.fmtMult(r.m) : '0.00x' }),
-        el('td', { text: (r.p >= r.b ? '+' : '-') + LV.fmt(Math.abs(r.p - r.b)), style: { color: r.p > r.b ? 'var(--green)' : r.p === r.b ? 'var(--gold)' : '#ff8a99' } }))));
+  function closePanel() { $('#panel').hidden = true; panelOpen = null; }
+  const btn = (cls, label, fn) => el('button', { class: 'btn ' + cls, text: label, onclick: () => { LV.sfx.click(); fn(); } });
+
+  function starsRow(n) {
+    const row = el('div', { class: 'stars' }, [0, 1, 2].map((i) => el('i', { class: i < n ? 'on' : '' })));
+    for (let i = 0; i < n; i++) setTimeout(() => LV.sfx.star(i), 200 + i * 150);
+    return row;
   }
 
-  // ---------------------------------------------------------------- lobby
-  // ---------------------------------------------------------------- modes
-  const TROPHY = '<svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 4h10v4a5 5 0 01-10 0z" fill="currentColor"/><path d="M7 5H4v2a3 3 0 003 3M17 5h3v2a3 3 0 01-3 3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 13v4M8 20h8" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>';
-  function modeSwitch() {
-    const m = LV.mode();
-    const tile = (id, title, text, icon) => el('button', { class: 'mode-tile ' + id + (m === id ? ' on' : ''), onclick: () => {
-      if (m === id) return;
-      LV.audio.unlock();
-      const r = LV.setMode(id);
-      if (r.error) { LV.sfx.error(); LV.toast(r.error, 'bad'); return; }
-      LV.sfx.bet(); LV.toast(id === 'compete' ? 'Compete mode: your weekly wallet is in play' : 'Classic mode: free chips are back', 'good');
-      goLobby(true);
-    } }, el('span', { class: 'mt-ico', html: icon }), el('span', { class: 'mt-txt' }, el('b', { text: title }), el('span', { text: text })), m === id ? el('span', { class: 'mt-on', text: 'Playing' }) : el('span', { class: 'mt-go', text: 'Switch' }));
-    return el('div', { class: 'mode-switch' },
-      tile('classic', 'Classic', 'No bet limit, levels and daily quests. Free chips any time.', LV.icons.chip),
-      tile('compete', 'Compete', 'Weekly race for the biggest wallet against other players.', TROPHY));
+  function showWin(r) {
+    const next = r.level + 1, nextRush = V.config(next).rush;
+    const title = r.rush ? 'GOLD RUSH!' : r.stars === 3 ? 'FLAWLESS!' : 'VAULT OPEN!';
+    const sub = r.rush ? r.hits + ' pins cracked' + (r.stars < 3 ? '. Next star at ' + V.config(r.level).goals[r.stars] : '') : r.stars === 3 ? 'No fuse blown. Clean job.' : r.fuses + (r.fuses === 1 ? ' fuse' : ' fuses') + ' left. Open it with all 3 for three stars.';
+    openPanel('win', [
+      el('h2', { class: 'gold', text: title }),
+      starsRow(r.stars),
+      el('p', { text: sub }),
+      el('div', { class: 'loot' },
+        el('div', {}, 'Perfect hits', el('b', { text: r.perfects + '' })),
+        el('div', {}, 'Gems', el('b', {}, el('span', { class: 'gem-ico' }), r.gems + '')),
+        el('div', { class: 'total' }, 'Loot', el('b', {}, el('span', { class: 'coin-ico' }), '+' + fmt(r.coins)))),
+      el('div', { class: 'actions' },
+        btn('ghost', 'Menu', showMenu), btn('ghost', 'Replay', () => startLevel(r.level)),
+        btn('gold', nextRush ? 'Gold Rush ' + next : 'Vault ' + next, () => startLevel(next))),
+    ]);
   }
-  function boardPanel() {
-    const box = el('section', { class: 'board' });
+
+  function showFail(r) {
+    openPanel('fail', [
+      el('h2', { class: 'red', text: 'ALARM!' }),
+      el('p', { text: 'All three fuses blew. ' + (r.coins ? 'You keep the ' + fmt(r.coins) + ' coins you grabbed.' : 'Try again, the vault resets.') }),
+      el('div', { class: 'actions' }, btn('ghost', 'Menu', showMenu), btn('green', 'Try again', () => startLevel(r.level))),
+    ]);
+  }
+
+  function pause() {
+    if (!playing || V.paused || panelOpen) return;
+    if (!['play', 'rush', 'ready'].includes(V.mode)) return;
+    V.paused = true; LV.audio.paused = true; LV.audio.apply(); CG.gameplayStop();
+    openPanel('pause', [
+      el('h2', { text: 'PAUSED' }),
+      el('ul', { class: 'how' },
+        el('li', {}, el('i', { text: '1' }), el('span', { html: 'Tap, click or press <b>Space</b> when the pick is on a <b>gold pin</b>.' })),
+        el('li', {}, el('i', { text: '2' }), el('span', { html: 'Tapping on empty track, or letting a pin slip past, blows a <b>fuse</b>.' })),
+        el('li', {}, el('i', { text: '3' }), el('span', { html: 'Crack every pin to open the vault. Keep all 3 fuses for <b>3 stars</b>.' }))),
+      el('div', { class: 'actions' }, btn('ghost', 'Menu', showMenu), btn('ghost', 'Restart', () => startLevel(level)), btn('green', 'Resume', resume)),
+    ]);
+  }
+  function resume() {
+    closePanel(); V.paused = false; LV.audio.paused = false; LV.audio.apply();
+    if (V.mode === 'play' || V.mode === 'rush') CG.gameplayStart();
+  }
+
+  function showVaults() {
+    const max = Math.max(30, Math.ceil((S.unlocked + 5) / 5) * 5);
+    const grid = el('div', { class: 'grid scroll' });
+    for (let L = 1; L <= max; L++) {
+      const locked = L > S.unlocked, rush = V.config(L).rush, s = S.stars[L] || 0;
+      grid.append(el('button', { class: 'lv' + (locked ? ' locked' : '') + (rush ? ' rush' : '') + (L === S.unlocked ? ' cur' : ''), 'aria-label': (rush ? 'Gold Rush ' : 'Vault ') + L, disabled: locked ? '' : null,
+        onclick: () => { if (!locked) { LV.sfx.click(); startLevel(L); } } },
+        el('span', { text: locked ? '🔒' : L + '' }), el('span', { class: 's' }, [0, 1, 2].map((i) => el('i', { class: i < s ? 'on' : '' })))));
+    }
+    openPanel('vaults', [el('h2', { text: 'VAULTS' }), el('p', { text: 'Every 5th vault is a Gold Rush bonus round.' }), grid, el('div', { class: 'actions' }, btn('ghost', 'Back', closePanel))], true);
+    setTimeout(() => { const cur = grid.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'center' }); }, 40);
+  }
+
+  function showSkins() {
+    const list = el('div', { class: 'skins' });
     const draw = () => {
-      if (!box.isConnected && box.dataset.drawn) return LV.off('board', draw);
-      box.dataset.drawn = 1;
-      const c = LV.competeInfo() || { best: LV.START, balance: LV.START };
-      const B = LV.board;
-      box.innerHTML = '';
-      box.append(el('div', { class: 'board-head' }, el('h2', { html: TROPHY + ' This week' }), el('span', { class: 'board-time', text: 'Ends in ' + fmtWait(LV.msToSeasonEnd()) })));
-      box.append(el('div', { class: 'board-me' },
-        el('div', null, el('b', { text: LV.fmt(c.balance) }), el('span', { text: 'Wallet now' })),
-        el('div', null, el('b', { text: LV.fmt(c.best) }), el('span', { text: 'Your score (best this week)' }))));
-      // The shared ranking is not live yet: show a placeholder instead of the list.
-      box.append(el('div', { class: 'board-soon' }, el('b', { text: 'Leaderboard coming soon' }), el('span', { text: 'Your weekly best is already being tracked, so it counts when the leaderboard opens.' })));
-      box.append(el('p', { class: 'board-rules', text: 'Everyone starts the week with ' + LV.fmt(LV.START) + ' chips. No free chips in Compete. If you run low you get one re-buy to ' + LV.fmt(LV.START) + ' per day. Your score is the biggest wallet you reach before Monday 09:00 UTC.' }));
+      list.innerHTML = '';
+      LV.skins.forEach((sk) => {
+        const owned = S.owned.includes(sk.id), on = S.skin === sk.id;
+        const cv = el('canvas', { width: 192, height: 192 }); V.preview(cv, sk);
+        const b = on ? el('button', { class: 'btn ghost', text: 'Equipped', disabled: '' })
+          : owned ? el('button', { class: 'btn green', text: 'Equip', onclick: () => { S.skin = sk.id; LV.save(); LV.sfx.click(); draw(); } })
+          : el('button', { class: 'btn gold', disabled: S.coins < sk.price ? '' : null, onclick: () => { if (S.coins < sk.price) return; S.coins -= sk.price; S.owned.push(sk.id); S.skin = sk.id; LV.save(); LV.sfx.buy(); $('#menuCoins').textContent = fmt(S.coins); coinsLine.lastChild.textContent = fmt(S.coins); draw(); } },
+            el('span', { class: 'coin-ico' }), fmt(sk.price));
+        list.append(el('div', { class: 'skin' + (on ? ' on' : '') }, cv, el('b', { text: sk.name }), b));
+      });
     };
-    draw(); LV.on('board', draw); LV.on('balance', draw);
-    return box;
+    const coinsLine = el('p', {}, 'Dials are looks only. Earn coins by opening vaults: ', el('b', { text: fmt(S.coins) }));
+    draw();
+    openPanel('skins', [el('h2', { text: 'DIALS' }), coinsLine, list, el('div', { class: 'actions' }, btn('ghost', 'Back', closePanel))], true);
   }
 
-  function lobby() {
-    const s = LV.state().stats;
-    const active = LV.state().active;
-    const compete = LV.mode() === 'compete';
-    const root = el('div', { class: 'lobby scroll' + (compete ? ' compete' : '') },
-      el('div', { class: 'lobby-inner' },
-        modeSwitch(),
-        compete ? boardPanel() : null,
-        compete ? null : el('section', { class: 'hero' },
-          el('h1', { html: 'Welcome to <span>Lucky Vault</span>' }),
-          el('p', { text: 'Ten casino-style games with live multipliers, instant cash out, Blackjack and Roulette. Play free with virtual chips.' }),
-          el('div', { class: 'hero-stats' },
-            el('div', { class: 'hstat' }, el('b', { text: LV.fmt(LV.shownBalance()) }), el('span', { text: 'Chips' })),
-            el('div', { class: 'hstat' }, el('b', { text: s.bestMult ? LV.fmtMult(s.bestMult) : '-' }), el('span', { text: 'Best multi' })),
-            el('div', { class: 'hstat' }, el('b', { text: 'No limit' }), el('span', { text: 'Max bet' }))),
-          el('div', { class: 'hero-chips' }, el('i'), el('i'), el('i'))),
-        compete ? null : progPanel(),
-        el('div', { class: 'section-title' }, el('span', { text: 'Games' })),
-        el('div', { class: 'grid' }, LV.games.map((g) => el('button', { class: 'card', style: { '--accent': g.color }, onclick: () => { LV.audio.unlock(); LV.sfx.click(); openGame(g); } },
-          active[g.id] ? el('span', { class: 'card-live', text: 'ROUND OPEN' }) : null,
-          el('div', { class: 'card-art', html: g.icon }),
-          el('div', { class: 'card-body' },
-            el('div', { class: 'card-name', text: g.name }),
-            el('div', { class: 'card-tag', text: g.tag }),
-            el('div', { class: 'card-meta' }, g.cashout ? el('span', { class: 'badge cash', text: 'Cash out' }) : el('span', { class: 'badge', text: g.table ? 'Table game' : 'Instant' }), el('span', { class: 'badge max', text: 'Up to ' + g.max }))))
-        )),
-        el('div', { class: 'lobby-foot' }, el('span', { class: 'age', text: 'FREE' }),
-          el('div', { html: '<b>Virtual chips only.</b> No real money can be bet, won, bought or withdrawn. Every result is random. The arcade games have a 1% house edge (99% return), Blackjack about 0.6% with perfect play and Roulette 2.7%. In Compete one round can stake at most 95% of your chips; Classic has no bet limit. Tap <b>Rules</b> inside a game to see its odds.' }))));
-    return root;
+  // ---------------------------------------------------------------- input
+  function onPointer(e) {
+    if (e.button > 0) return;
+    LV.audio.unlock();
+    if (!playing || panelOpen || V.paused) return;
+    if (e.target.closest('button, .screen')) return;
+    e.preventDefault();
+    V.tap();
   }
-
-  function swap(node) {
-    [...view.children].forEach((old) => { old.classList.add('view-leave'); old.style.pointerEvents = 'none'; setTimeout(() => old.remove(), 180); });
-    node.classList.add('view-enter');
-    view.append(node);
-    setTimeout(() => node.classList.remove('view-enter'), 400);
+  function onKey(e) {
+    if (e.repeat) return;
+    const k = e.key;
+    if (k === ' ' || k === 'Enter') {
+      LV.audio.unlock();
+      if (playing && !panelOpen && !V.paused) { e.preventDefault(); V.tap(); return; }
+      // Space on a menu or panel presses the main button
+      if (k === ' ' && document.activeElement && document.activeElement.tagName === 'BUTTON') return;
+      const prim = !$('#panel').hidden ? $('#panelCard .btn.gold:not(:disabled), #panelCard .btn.green:not(:disabled)') : !$('#menu').hidden ? $('#btnPlay') : null;
+      if (prim) { e.preventDefault(); prim.click(); }
+    }
+    if ((k === 'p' || k === 'P') && playing) { panelOpen === 'pause' ? resume() : pause(); }
   }
-
-  function goLobby(force) {
-    if (current) {
-      if (!force && current.inst.canLeave && !current.inst.canLeave()) { LV.sfx.error(); LV.toast(current.inst.leaveMsg || 'Finish or cash out this round first', 'bad'); return; }
-      current.inst.destroy && current.inst.destroy();
-      current.head && current.head.destroy && current.head.destroy();
-      current = null;
-    } else if (!force) return;
-    LV.revealAll();
-    CG.gameplayStop();
-    $('#btnHome').hidden = true;
-    LV.games.forEach((g) => g.recover && g.recover());
-    swap(lobby());
-  }
-
-  function openGame(g) {
-    const root = el('section', { class: 'game-view', 'data-game': g.id });
-    const stage = el('div', { class: 'stage', style: { '--stage-glow': g.glow || '#1b2c5c55' } });
-    const recent = LV.recentStrip(g.id);
-    const head = el('div', { class: 'stage-head' },
-      el('div', { class: 'stage-title', html: g.icon + '<span>' + g.name + '</span>' }),
-      el('button', { class: 'rules-btn', html: LV.icons.info + ' Rules', onclick: () => { LV.sfx.click(); LV.modal(g.name + ' rules', g.rules() + LV.rulesFooter); } }),
-      recent);
-    const body = el('div', { class: 'stage-body' });
-    stage.append(head, body);
-    root.append(stage);
-    $('#btnHome').hidden = false;
-    swap(root);
-    const inst = g.mount({ root, stage, body }) || {};
-    current = { game: g, inst, root, head: recent };
-    CG.gameplayStart();
-  }
-
-  LV.goLobby = goLobby;
-  LV.openGame = (id) => { const g = LV.games.find((x) => x.id === id); if (g) { if (current) goLobby(true); openGame(g); } };
-
-  // Another tab changed the save: rebuild the screen from the new data.
-  LV.on('sync', () => { if (current) { const g = current.game; goLobby(true); openGame(g); } else goLobby(true); });
 
   // ---------------------------------------------------------------- boot
-  (async function boot() {
-    CG.loadingStart();
+  async function boot() {
     await CG.init();
-    try { await Promise.race([Promise.all(['900 20px Orbitron', '700 20px Orbitron', '700 20px Rajdhani', '500 20px Rajdhani'].map((f) => document.fonts.load(f))), LV.wait(2000)]); } catch (e) { /* optional */ }
-    LV.load();
+    CG.loadingStart();
+    S = LV.load();
     LV.audio.platformMuted = CG.platformMuted;
     CG.onMuteChange((m) => { LV.audio.platformMuted = m; LV.audio.apply(); });
-    LV.fx.init();
-    initTopbar();
-    // Rounds that cannot resume (e.g. a Multiplier flight interrupted by a reload) settle now.
-    LV.games.forEach((g) => g.recover && g.recover());
-    LV.ensureSeason();
-    LV.board.init();
-    setInterval(() => { if (LV.ensureSeason() && !current) goLobby(true); }, 60000);
-    goLobby(true);
-    window.addEventListener('pointerdown', () => LV.audio.unlock(), { once: true });
+    try { await Promise.race([document.fonts.load('900 20px Orbitron'), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* fonts optional */ }
+    V.init($('#stage'));
+    $('#btnPause').innerHTML = ICON.pause; soundIcon();
+    $('#btnPause').addEventListener('click', () => { LV.sfx.click(); pause(); });
+    $('#btnPlay').addEventListener('click', () => { LV.audio.unlock(); LV.sfx.click(); startLevel(S.unlocked); });
+    $('#btnVaults').addEventListener('click', () => { LV.sfx.click(); showVaults(); });
+    $('#btnSkins').addEventListener('click', () => { LV.sfx.click(); showSkins(); });
+    $('#btnSound').addEventListener('click', () => { S.sound = !S.sound; LV.save(); LV.audio.apply(); soundIcon(); LV.sfx.click(); });
+    $('#panel').addEventListener('pointerdown', (e) => { if (e.target.id === 'panel' && (panelOpen === 'vaults' || panelOpen === 'skins')) closePanel(); });
+    window.addEventListener('pointerdown', onPointer, { passive: false });
+    window.addEventListener('keydown', onKey);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+    window.addEventListener('contextmenu', (e) => e.preventDefault());
+    showMenu();
     CG.loadingStop();
-  })();
+  }
+  LV.app = { startLevel, showMenu, pause };
+  boot();
 })();
