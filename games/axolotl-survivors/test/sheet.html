@@ -1,0 +1,33 @@
+<!doctype html><html><head><meta charset="utf-8"><title>art sheet</title>
+<style>body{margin:0;background:#2aa7c9;font:12px sans-serif;color:#fff} canvas{display:block}</style></head><body>
+<canvas id="cv"></canvas>
+<script src="../src/util.js"></script><script src="../src/data.js"></script>
+<script src="../src/art.js"></script>
+<script id="more"></script>
+<script>
+const q = new URLSearchParams(location.search), what = q.get('what') || 'axo';
+const cv = document.getElementById('cv'), c = cv.getContext('2d');
+const AXA = AX.Art, D = AX.D;
+function load(list, done) { if (!list.length) return done(); const s = document.createElement('script'); s.src = '../src/' + list[0]; s.onload = () => load(list.slice(1), done); s.onerror = () => load(list.slice(1), done); document.body.appendChild(s); }
+load(['art-enemies.js', 'art-items.js', 'art-world.js'], () => { try { draw(); } catch (e) { document.title = 'ERR ' + e.message; console.error(e); } document.body.setAttribute('data-done', '1'); });
+function label(t, x, y) { c.fillStyle = '#fff'; c.font = 'bold 13px sans-serif'; c.fillText(t, x, y); }
+function draw() {
+  const W = +(q.get('w') || 1500), H = +(q.get('h') || 900);
+  cv.width = W; cv.height = H;
+  c.fillStyle = q.get('bg') || '#e9d9a0'; c.fillRect(0, 0, W, H);
+  c.lineJoin = c.lineCap = 'round';
+  if (what === 'axo') {
+    // big hero views
+    let x = 190;
+    for (const mood of ['normal', 'happy', 'hurt', 'dead']) { c.save(); c.translate(x, 170); c.scale(5.5, 5.5); AXA.drawAxo(c, D.chars[0].pal, { t: 0.1, mood }); c.restore(); x += 370; }
+    // all morphs at 3x
+    x = 110;
+    for (const ch of D.chars) { c.save(); c.translate(x, 420); c.scale(2.8, 2.8); AXA.drawAxo(c, ch.pal, { t: 0.3 }); c.restore(); label(ch.name, x - 20, 510); x += 182; }
+    // swim cycle at game scale x2 and x1.24
+    x = 80;
+    for (let f = 0; f < 8; f++) { c.save(); c.translate(x, 600); c.scale(2, 2); AXA.drawAxo(c, D.chars[0].pal, { t: f / 8 }); c.restore(); x += 140; }
+    x = 80;
+    for (let f = 0; f < 8; f++) { for (let k = 0; k < 8; k++) { c.save(); c.translate(x + k * 80 * 0, 0); c.restore(); } const sp = AXA.axo(D.chars[f].id, f, 'normal'); c.drawImage(sp.cv, x - sp.hw * 1.24, 760 - sp.hh * 1.24, sp.w * 1.24, sp.h * 1.24); const fl = AXA.flip(sp); c.drawImage(fl.cv, x + 70 - sp.hw * 1.24, 760 - sp.hh * 1.24, sp.w * 1.24, sp.h * 1.24); x += 170; }
+  } else if (window.SHEETS && SHEETS[what]) SHEETS[what](c, W, H, q);
+}
+</script></body></html>
