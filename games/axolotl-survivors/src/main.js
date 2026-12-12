@@ -85,6 +85,8 @@
     document.addEventListener('wheel', (e) => { if (!(e.target.closest && e.target.closest('.scroll'))) e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerdown', (e) => { A.unlock(); const d = e.target.closest && e.target.closest('[data-dash]'); if (d && M.mode === 'run' && G.state === 'play') { AX.input.dash = true; e.preventDefault(); } }, true);
     document.addEventListener('dragstart', (e) => e.preventDefault());
+    // For a browser's sound rules a finger only counts once it lifts, so the sound is woken then too.
+    for (const type of ['pointerup', 'touchend', 'click']) document.addEventListener(type, () => A.unlock(), true);
   }
 
   // ---------------------------------------------------------------- flow

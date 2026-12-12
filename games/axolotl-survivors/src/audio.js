@@ -27,8 +27,14 @@
   // Browsers only allow sound after the player has touched the page: call this from input handlers.
   A.unlock = function () {
     if (!ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; try { build(new AC()); } catch (e) { return; } A.ready = true; A.apply(); if (wantTrack) startTrack(wantTrack); setInterval(tick, 50); }
-    if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+    wake();
   };
+  // The sound engine sleeps until the first real touch ('suspended'), and on an iPhone it also
+  // stops after a phone call or a switch of tabs ('interrupted'). Any touch wakes it again.
+  function wake() {
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return;
+    try { const p = ctx.resume(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* not allowed yet */ }
+  }
   A.apply = function () {
     if (platformMuted === undefined) platformMuted = false;
     if (!ctx) return;
@@ -41,7 +47,8 @@
   A.duck = function (on) { ducked = on; A.apply(); };
   A.adMute = function (on) { adMuted = on; A.apply(); };
   A.suspend = function () { if (ctx && ctx.state === 'running') ctx.suspend(); };
-  A.resume = function () { if (ctx && ctx.state === 'suspended') ctx.resume(); };
+  A.resume = wake;
+  A.state = () => (ctx ? ctx.state : 'none');
 
   // ---------------------------------------------------------------- building blocks
   function env(g, t, a, d, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
