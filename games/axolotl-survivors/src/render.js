@@ -159,7 +159,7 @@
     }
   }
   function caustics(camX, camY) {
-    const a = [0.13, 0.11, 0.1, 0.07][stage.variant];
+    const a = [0.1, 0.09, 0.09, 0.07][stage.variant];
     if (!causPat || causKey !== c) { causPat = c.createPattern(Art.caustics().cv, 'repeat'); causKey = c; }
     c.globalCompositeOperation = 'lighter'; c.fillStyle = causPat;
     const layer = (scale, dx, dy, al) => {
@@ -195,7 +195,7 @@
     for (const z of G.zones) {
       if (z.kind !== 'ink' || !inView(z.x, z.y, z.r + 20)) continue;
       const a = Math.min(1, z.t * 5) * Math.min(1, z.life * 2), sp = Art.weapon(z.w && z.w.evolved ? 'inkCloudBig' : 'inkCloud'), k = (z.r / 50) * (1 + 0.04 * Math.sin(R.time * 3 + z.seed));
-      c.globalAlpha = a; drawRot(sp, z.x, z.y, z.seed + z.t * 0.25, k); c.globalAlpha = 1; world();
+      c.globalAlpha = a * 0.6; drawRot(sp, z.x, z.y, z.seed + z.t * 0.25, k); c.globalAlpha = 1; world();
     }
     // whirlpool around the player
     if (p) for (const w of p.weapons) {
@@ -398,7 +398,7 @@
   function overlays(dt) {
     const W = R.W, H = R.H, v = stage.variant, p = G.p;
     c.setTransform(1, 0, 0, 1, 0, 0);
-    const ra = [0.1, 0.075, 0.05, 0][v];
+    const ra = [0.075, 0.06, 0.045, 0][v];
     if (ra > 0 && R.quality > 0) {
       c.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 5; i++) {

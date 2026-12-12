@@ -287,7 +287,7 @@
   Art.logoEl = function (cssWidth) {
     const dpr = Math.min(3, window.devicePixelRatio || 1), w = Math.round(cssWidth * dpr), h = Math.round(w * 0.5), cv = canvas(w, h), c = cv.getContext('2d');
     Art.drawLogo(c, w / 2, h * 0.5, w * 0.205);
-    cv.style.width = cssWidth + 'px'; cv.style.height = cssWidth * 0.5 + 'px'; cv.className = 'logo';
+    cv.className = 'logo';
     return cv;
   };
 

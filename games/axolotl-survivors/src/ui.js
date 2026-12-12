@@ -10,7 +10,8 @@
   const later = (ms, fn) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
   const sfx = (n) => AX.sfx[n] && AX.sfx[n]();
-  const show = (el, on) => el.classList.toggle('hidden', !on);
+  const OVER = ['levelup', 'chest', 'pause', 'result', 'panel'];
+  const show = (el, on) => { el.classList.toggle('hidden', !on); if (root && els.panel) root.classList.toggle('busy', OVER.some((k) => !els[k].classList.contains('hidden'))); };
 
   // ---------------------------------------------------------------- set-up
   UI.init = function () {
@@ -192,7 +193,8 @@
     const max = Math.max(1, ...res.weapons.map((w) => w.total));
     const dmg = res.weapons.slice().sort((a, b) => b.total - a.total).map((w) => '<div class="dmg">' + icon(w.id) + '<div class="bar"><i style="transform:scaleX(' + (w.total / max).toFixed(3) + ')"></i><span>' + w.name + ' · ' + fmt(w.total) + '</span></div></div>').join('');
     let goals = '';
-    for (const q of info.quests) goals += '<div class="questline">' + icon('quest') + '<span>Quest done: <b>' + q + '</b></span></div>';
+    info.quests.slice(0, 3).forEach((q) => { goals += '<div class="questline">' + icon('quest') + '<span>Quest done: <b>' + q + '</b></span></div>'; });
+    if (info.quests.length > 3) goals += '<div class="questline">' + icon('quest') + '<span>and <b>' + (info.quests.length - 3) + ' more</b> quests done</span></div>';
     if (info.unlocked) goals += '<div class="questline">' + icon('level') + '<span>New stage unlocked: <b>' + info.unlocked.name + '</b></span></div>';
     const next = D.stages.find((s) => !Save.stageUnlocked(s));
     if (next) { const from = D.stage(next.unlock.stage), v = S.bestTime[from.id] || 0; goals += '<div class="goal"><p>Survive ' + fmtTime(next.unlock.time) + ' in ' + from.name + ' to unlock ' + next.name + '</p><div class="bar blue"><i style="transform:scaleX(' + clamp(v / next.unlock.time, 0, 1).toFixed(3) + ')"></i><span>' + fmtTime(v) + ' / ' + fmtTime(next.unlock.time) + '</span></div></div>'; }
@@ -204,7 +206,7 @@
       '<div class="res-stats"><div class="res-stat ' + (info.newBest ? 'best' : '') + '">' + icon('clock') + '<b>' + fmtTime(res.time) + '</b><span>survived</span>' + (info.newBest ? '<br><span class="tag">NEW BEST!</span>' : '') + '</div>' +
       '<div class="res-stat">' + icon('level') + '<b>' + res.level + '</b><span>level</span></div><div class="res-stat">' + icon('skull') + '<b>' + fmt(res.kills) + '</b><span>enemies defeated</span></div></div>' +
       '<div class="res-coins">' + icon('coin') + '<b class="count">0</b><span>' + fmt(res.picked) + ' collected<br>+ ' + fmt(res.bonus) + ' survival bonus</span></div>' +
-      '<div class="res-mid"><div class="res-col"><h3>Damage dealt</h3>' + dmg + '</div><div class="res-col"><h3>Next goals</h3>' + goals + '</div></div>' +
+      '<div class="scroll res-scroll"><div class="res-mid"><div class="res-col"><h3>Damage dealt</h3>' + dmg + '</div><div class="res-col"><h3>Next goals</h3>' + goals + '</div></div></div>' +
       '<div class="row"><button class="btn small hit" data-act="menu">' + icon('home') + 'Menu</button><button class="btn yellow hit" data-act="shop" style="position:relative">' + icon('upgrade') + 'Upgrades' + (canBuy ? '<i class="dotn">!</i>' : '') + '</button><button class="btn green hit" data-act="again">' + icon('play') + 'Play again</button></div></div>';
     show(els.result, true);
     // count the coins up
@@ -276,7 +278,7 @@
       const day = S.daily.giftDay % 7, avail = Save.giftAvailable();
       body += '<div class="gifts">' + D.dailyGifts.map((v, i) => '<div class="gday ' + (i < day ? 'got' : '') + ' ' + (i === day && avail ? 'today' : '') + '"><span>Day ' + (i + 1) + '</span>' + icon(i === 6 ? 'chest' : 'coin') + '<b>' + v + '</b></div>').join('') + '</div>';
       body += avail ? '<div class="row" style="margin-bottom:1.4em"><button class="btn yellow hit" data-act="claimgift">' + icon('gift') + 'Claim ' + Save.giftAmount() + ' coins</button></div>' : '<div class="note">Gift claimed. Come back tomorrow for day ' + (day + 1) + '!</div>';
-      body += S.daily.missions.map((m, i) => { const st = Save.dailyState(m); return qrow(st.def.stat === 'time' ? 'clock' : st.def.stat === 'kills' ? 'skull' : st.def.stat === 'coins_total' ? 'coin' : st.def.stat === 'chests' ? 'chest' : st.def.stat === 'best_level' ? 'level' : st.def.stat === 'elites' ? 'skull' : 'play', 'Daily mission', st.text, st.def.stat === 'time' ? Math.floor(st.value / 60) : st.value, st.def.stat === 'time' ? Math.round(m.goal / 60) : m.goal, st.value / m.goal, st.reward, st.done, st.claimed, 'claimdaily', i); }).join('');
+      body += S.daily.missions.map((m, i) => { const st = Save.dailyState(m); return qrow(st.def.stat === 'time' ? 'clock' : st.def.stat === 'kills' ? 'skull' : st.def.stat === 'coins_total' ? 'coin' : st.def.stat === 'chests' ? 'chest' : st.def.stat === 'best_level' ? 'level' : st.def.stat === 'elites' ? 'skull' : 'play', st.text, 'Daily mission', st.def.stat === 'time' ? Math.floor(st.value / 60) : st.value, st.def.stat === 'time' ? Math.round(m.goal / 60) : m.goal, st.value / m.goal, st.reward, st.done, st.claimed, 'claimdaily', i); }).join('');
       body += '<div class="note">New missions in ' + untilMidnight() + '</div>';
     } else if (questTab === 'quests') {
       const rows = D.quests.map((q) => ({ q, st: Save.questState(q) }));

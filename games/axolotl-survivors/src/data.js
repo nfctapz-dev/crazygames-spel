@@ -152,7 +152,7 @@
   D.stageLength = 600;
   D.stages = [
     { id: 'reef', name: 'Sunny Reef', hpMul: 1, dmgMul: 1, xpMul: 1, coinMul: 1, variant: 0,
-      bg: { top: '#35c8d8', sand: '#f2dfa0', sand2: '#e2c67c', deep: '#1c8fb5', tint: 'rgba(40,190,220,0.24)', decor: 'reef', dark: 0.25 },
+      bg: { top: '#35c8d8', sand: '#f2dfa0', sand2: '#e2c67c', deep: '#1c8fb5', tint: 'rgba(20,168,200,0.4)', decor: 'reef', dark: 0.25 },
       waves: [[0, 30, 'nipper', 0.9, 1], [30, 75, 'nipper', 1.0, 2], [60, 150, 'jelly', 3.0, 1], [75, 150, 'nipper', 0.8, 2], [120, 240, 'crab', 3.2, 1], [150, 240, 'nipper', 0.8, 3],
         [150, 300, 'jelly', 2.0, 1], [240, 360, 'puffer', 3.0, 1], [240, 360, 'nipper', 0.7, 3], [300, 420, 'crab', 1.8, 1], [300, 420, 'jelly', 1.6, 2], [360, 480, 'nipper', 0.6, 4],
         [360, 600, 'puffer', 2.4, 1], [420, 600, 'crab', 1.3, 2], [420, 600, 'jelly', 1.3, 2], [480, 600, 'nipper', 0.55, 5]],
