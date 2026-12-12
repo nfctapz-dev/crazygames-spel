@@ -20,7 +20,7 @@
       state: 'play', stage, charId: ch.id, t: 0, clock: 0, kills: 0, coins: 0, chests: 0, elites: 0, evos: [], bossesKilled: [], cleared: false, endless: false,
       enemies: [], shots: [], eshots: [], pickups: [], zones: [], teles: [], boss: null, bossFight: false, bossWarn: 0, victoryT: 0, deathT: 0, pending: 0, choices: null,
       grid: new AX.Grid(64), maxR: 20, waveT: stage.waves.map(() => 0), evIdx: 0, events: stage.events.slice().sort((a, b) => a.t - b.t), cam: { x: 0, y: 0 },
-      base: AX.save.baseStats(ch.id), dmgTaken: 0, loop: 0, hearts: 0,
+      base: AX.save.baseStats(ch.id), dmgTaken: 0, dmgBy: {}, lastHit: '', loop: 0, hearts: 0,
     });
     p = G.p = { x: 0, y: 0, r: D.player.r, hp: 1, maxHp: 0, face: 1, aimX: 1, aimY: 0, iframes: 0, dashT: 0, dashCd: 0, dashX: 1, dashY: 0, level: 1, xp: 0, xpNext: D.xpNeed(1),
       weapons: [], passives: [], stats: null, hurtT: 0, moving: false, animT: 0, rerolls: 0, revives: 0, speed: 0, pickup: 0, healAcc: 0 };
@@ -51,8 +51,12 @@
 
   // ---------------------------------------------------------------- difficulty over time
   const hpTime = (t) => { const m = t / 60; return 1 + m * D.tune.hpA + m * m * D.tune.hpB; };
-  const dmgTime = (t) => 1 + (t / 60) * D.tune.dmgA;
+  const dmgTime = (t) => D.tune.dmg0 + (t / 60) * D.tune.dmgA;
   const spawnMul = (t) => D.tune.spawn * (1 + (t / 60) * D.tune.spawnA);
+  // Later stages start close to stage 1 and reach their full toughness after a few minutes.
+  const stageRamp = (t) => clamp(D.tune.ramp0 + t / D.tune.rampT, 0, 1);
+  const stageHp = (t) => 1 + (G.stage.hpMul - 1) * stageRamp(t);
+  const stageDmg = (t) => 1 + (G.stage.dmgMul - 1) * stageRamp(t);
   function loopMul() { return G.endless ? Math.pow(1.7, G.loop) * (1 + (G.t - G.loopStart) / 150) : 1; }
 
   // ---------------------------------------------------------------- spawning
@@ -63,12 +67,12 @@
     return [p.x + x, p.y + y];
   }
   function spawn(type, x, y, kind) {
-    const def = D.enemies[type], st = G.stage, lm = loopMul();
-    const e = { id: uid++, type, def, x, y, kx: 0, ky: 0, r: def.r, hp: 0, maxHp: 0, spd: def.spd * R.range(0.92, 1.08), dmg: def.dmg * st.dmgMul * dmgTime(G.t) * Math.sqrt(lm),
-      xp: def.xp, flash: 0, slowT: 0, slowAmt: 0, stunT: 0, t: R.f() * 10, face: 1, elite: false, mini: false, boss: null, bs: null, dead: false, hc: new Float32Array(8),
+    const def = D.enemies[type], st = G.stage, lm = loopMul(), nm = D.norm(st, G.endless ? D.stageLength - 1 : G.t);
+    const e = { id: uid++, type, def, x, y, kx: 0, ky: 0, r: def.r, hp: 0, maxHp: 0, spd: def.spd * R.range(0.92, 1.08), dmg: def.dmg * stageDmg(G.t) * dmgTime(G.t) * Math.sqrt(lm),
+      xp: def.xp * nm.xp, flash: 0, slowT: 0, slowAmt: 0, stunT: 0, t: R.f() * 10, face: 1, elite: false, mini: false, boss: null, bs: null, dead: false, hc: new Float32Array(8),
       ph: 0, tm: R.range(0.5, 2), dx: 0, dy: 0, scale: 1, life: 0, variant: st.variant, bonusXp: 0 };
-    let hp = def.hp * st.hpMul * hpTime(G.t) * lm;
-    if (kind === 'elite') { e.elite = true; e.scale = 1.85; e.r = def.r * 1.7; hp *= D.tune.eliteHp; e.dmg *= 1.4; e.xp = def.xp * 12; e.spd *= 0.9; }
+    let hp = def.hp * nm.hp * stageHp(G.t) * hpTime(G.t) * lm;
+    if (kind === 'elite') { e.elite = true; e.scale = 1.85; e.r = def.r * 1.7; hp *= D.tune.eliteHp; e.dmg *= 1.4; e.xp = def.xp * nm.xp * 12; e.spd *= 0.9; }
     if (kind === 'mini') { e.mini = true; e.elite = true; e.scale = 1.25; hp *= 1.6; }
     e.hp = e.maxHp = hp;
     G.enemies.push(e);
@@ -157,6 +161,7 @@
   function damage(e, dmg, ang, kb, w) {
     if (e.dead) return;
     dmg *= p.stats.might;
+    if (e.boss && e.bs.age > 50) dmg *= 1 + (e.bs.age - 50) * 0.012;
     e.hp -= dmg; e.flash = 0.1;
     if (w) w.total += dmg;
     if (kb) { const k = kb * (1 - (e.boss ? 0.97 : e.elite ? 0.8 : e.def.kbRes || 0)); e.kx += Math.cos(ang) * k; e.ky += Math.sin(ang) * k; }
@@ -198,18 +203,20 @@
       if (R.chance(0.05)) drop('coin', e.x, e.y, Math.max(1, Math.round(st.coinMul)));
       else if (w && w.def.base.coins && R.chance(w.def.base.coins)) drop('coin', e.x, e.y, Math.max(1, Math.round(st.coinMul)));
       const roll = R.f();
-      if (roll < 0.004 && p.hp < p.maxHp) drop('heart', e.x, e.y); else if (roll < 0.0056) drop('magnet', e.x, e.y); else if (roll < 0.0068) drop('bomb', e.x, e.y);
+      const hc = p.hp < p.maxHp * 0.4 ? D.tune.heartLow : 0.004;
+      if (roll < hc && p.hp < p.maxHp) drop('heart', e.x, e.y); else if (roll < hc + 0.0016) drop('magnet', e.x, e.y); else if (roll < hc + 0.0028) drop('bomb', e.x, e.y);
       AX.fx.pop(e, false); AX.sfx.pop();
     }
     if (e.def.spikes) {
       const n = e.elite ? 14 : e.def.spikes, off = R.f() * TAU;
-      for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU; G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, r: 5, dmg: e.dmg * 0.7, life: 1.5, kind: 0, a }); }
+      for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU; G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, r: 5, dmg: e.dmg * 0.7, life: 1.5, kind: 0, a, by: 'spikes' }); }
     }
   }
 
-  function hurt(dmg) {
+  function hurt(dmg, by) {
     if (p.iframes > 0 || G.state !== 'play') return;
     dmg = Math.max(1, Math.round(dmg - p.stats.armor));
+    G.dmgBy[by] = (G.dmgBy[by] || 0) + dmg; G.lastHit = by;
     p.hp -= dmg; p.iframes = 0.6; p.hurtT = 0.35; G.dmgTaken += dmg;
     AX.fx.hurt(dmg); AX.sfx.hurt();
     if (p.hp <= 0) {
@@ -322,9 +329,10 @@
   function closeChest() { if (G.state !== 'chest') return; G.state = 'play'; p.iframes = Math.max(p.iframes, 0.6); AX.emit('resume'); }
 
   // ---------------------------------------------------------------- bosses
-  function bossShot(e, a, speed, kind) { G.eshots.push({ x: e.x + Math.cos(a) * e.r * 0.7, y: e.y + Math.sin(a) * e.r * 0.7, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, dmg: e.dmg * 0.6, life: 7, kind: kind || 1, a }); }
+  function bossShot(e, a, speed, kind) { G.eshots.push({ x: e.x + Math.cos(a) * e.r * 0.7, y: e.y + Math.sin(a) * e.r * 0.7, vx: Math.cos(a) * speed, vy: Math.sin(a) * speed, r: 7, dmg: e.dmg * 0.6, life: 7, kind: kind || 1, a, by: 'bossShot' }); }
   function updateBoss(e, dt, dx, dy) {
     const B = e.bs, enr = e.hp < e.maxHp * 0.35 ? 1.3 : 1;
+    B.age = (B.age || 0) + dt;
     if (B.mode === 'move') {
       e.x += dx * e.spd * enr * dt; e.y += dy * e.spd * enr * dt; e.face = dx >= 0 ? 1 : -1;
       B.timer -= dt * enr;
@@ -416,12 +424,12 @@
         else if (ai === 'dash') {
           e.tm -= dt;
           if (e.ph === 0) { e.x += dx * sp * 0.35 * dt; e.y += dy * sp * 0.35 * dt; e.face = dx >= 0 ? 1 : -1; if (e.tm <= 0) { e.ph = 1; e.tm = 0.5; e.dx = dx; e.dy = dy; } }
-          else if (e.ph === 1) { const k = sp > 0 ? 300 * (sp / e.spd) : 0; e.x += e.dx * k * dt; e.y += e.dy * k * dt; if (e.tm <= 0) { e.ph = 0; e.tm = R.range(1.1, 1.7); } }
+          else if (e.ph === 1) { const k = sp > 0 ? 270 * (sp / e.spd) : 0; e.x += e.dx * k * dt; e.y += e.dy * k * dt; if (e.tm <= 0) { e.ph = 0; e.tm = R.range(1.1, 1.7); } }
         } else if (ai === 'shoot') {
           const want = 215, mv = d > want + 30 ? 1 : d < want - 60 ? -0.7 : 0;
           e.x += (dx * mv - dy * 0.35) * sp * dt; e.y += (dy * mv + dx * 0.35) * sp * dt; e.face = dx >= 0 ? 1 : -1;
           e.tm -= dt;
-          if (e.tm <= 0 && d < 420 && sp > 0) { e.tm = R.range(2.6, 3.4); G.eshots.push({ x: e.x, y: e.y, vx: dx * 135, vy: dy * 135, r: 6, dmg: e.dmg, life: 5, kind: 1, a: 0 }); e.flash = 0.08; }
+          if (e.tm <= 0 && d < 420 && sp > 0) { e.tm = R.range(3.2, 4.4); G.eshots.push({ x: e.x, y: e.y, vx: dx * 125, vy: dy * 125, r: 6, dmg: e.dmg * 0.8, life: 4.2, kind: 1, a: 0, by: 'seahorseShot' }); e.flash = 0.08; }
         } else if (ai === 'charge') {
           e.tm -= dt;
           if (e.ph === 0) { e.x += dx * sp * dt; e.y += dy * sp * dt; e.face = dx >= 0 ? 1 : -1; if (e.tm <= 0 && d < 420) { e.ph = 1; e.tm = 0.7; e.dx = dx; e.dy = dy; G.teles.push({ type: 'line', x: e.x, y: e.y, dx, dy, len: 330, w: e.r * 1.6, t: 0, dur: 0.7 }); AX.sfx.telegraph(); } }
@@ -441,7 +449,7 @@
         });
       }
       // touch damage
-      if (d < e.r + p.r - 3 && p.iframes <= 0) { hurt(e.dmg); if (!e.boss && !e.elite) { e.kx -= dx * 160; e.ky -= dy * 160; } if (G.state !== 'play') return; }
+      if (d < e.r + p.r - 3 && p.iframes <= 0) { hurt(e.dmg, e.boss ? 'boss' : e.mini ? 'shark' : e.elite ? 'elite' : e.type); if (!e.boss && !e.elite) { e.kx -= dx * 160; e.ky -= dy * 160; } if (G.state !== 'play') return; }
     }
 
     // --- weapons, shots, zones
@@ -451,9 +459,10 @@
     const esh = G.eshots;
     for (let i = esh.length - 1; i >= 0; i--) {
       const s = esh[i];
+      if (!s) continue; // a revive blast can clear shots while this loop runs
       s.x += s.vx * dt; s.y += s.vy * dt; s.life -= dt;
       const dx = s.x - p.x, dy = s.y - p.y;
-      if (dx * dx + dy * dy < (s.r + p.r - 3) * (s.r + p.r - 3) && p.iframes <= 0) { hurt(s.dmg); AX.removeAt(esh, i); if (G.state !== 'play') return; continue; }
+      if (dx * dx + dy * dy < (s.r + p.r - 3) * (s.r + p.r - 3) && p.iframes <= 0) { hurt(s.dmg, s.by || 'shot'); const j = esh.indexOf(s); if (j >= 0) AX.removeAt(esh, j); if (G.state !== 'play') return; continue; }
       if (s.life <= 0) AX.removeAt(esh, i);
     }
 
@@ -461,7 +470,7 @@
     for (let i = G.teles.length - 1; i >= 0; i--) {
       const t = G.teles[i]; t.t += dt;
       if (t.t >= t.dur) {
-        if (t.type === 'circle') { AX.fx.slam(t.x, t.y, t.r); AX.sfx.slam(); if (Math.hypot(p.x - t.x, p.y - t.y) < t.r + p.r * 0.4) { hurt(t.dmg); if (G.state !== 'play') return; } }
+        if (t.type === 'circle') { AX.fx.slam(t.x, t.y, t.r); AX.sfx.slam(); if (Math.hypot(p.x - t.x, p.y - t.y) < t.r + p.r * 0.4) { hurt(t.dmg, 'slam'); if (G.state !== 'play') return; } }
         AX.removeAt(G.teles, i);
       }
     }

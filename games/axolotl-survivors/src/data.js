@@ -6,7 +6,7 @@
 
   D.player = { maxHp: 100, speed: 150, pickup: 60, r: 13, dashCd: 3.2, dashTime: 0.22, dashSpeed: 560 };
   // Tuning knobs for the difficulty curve (minutes based). Balanced with test/sim.js.
-  D.tune = { hpA: 0, hpB: 0.12, spawn: 1, spawnA: 0.0, dmgA: 0.1, xpA: 8, xpB: 0.55, eliteHp: 16 };
+  D.tune = { hpA: 0, hpB: 0.14, spawn: 1, spawnA: 0.0, dmg0: 0.55, dmgA: 0.16, xpA: 8, xpB: 0.55, eliteHp: 16, heartLow: 0.02, ramp0: 0.1, rampT: 200 };
   D.xpNeed = (L) => Math.floor(5 + D.tune.xpA * (L - 1) + D.tune.xpB * (L - 1) * (L - 1));
   D.maxWeapons = 6; D.maxPassives = 6; D.weaponMax = 6;
 
@@ -121,11 +121,11 @@
     jelly: { name: 'Jelly', hp: 22, spd: 40, dmg: 8, xp: 2, r: 14, ai: 'drift' },
     crab: { name: 'Crab', hp: 48, spd: 50, dmg: 10, xp: 3, r: 16, ai: 'chase', kbRes: 0.5 },
     puffer: { name: 'Puffer', hp: 34, spd: 54, dmg: 8, xp: 3, r: 14, ai: 'chase', spikes: 8 },
-    squid: { name: 'Squid', hp: 26, spd: 46, dmg: 10, xp: 3, r: 13, ai: 'dash' },
+    squid: { name: 'Squid', hp: 26, spd: 46, dmg: 9, xp: 3, r: 13, ai: 'dash' },
     seahorse: { name: 'Seahorse', hp: 24, spd: 52, dmg: 7, xp: 4, r: 13, ai: 'shoot' },
     urchin: { name: 'Urchin', hp: 130, spd: 24, dmg: 14, xp: 6, r: 16, ai: 'chase', kbRes: 0.85 },
     eel: { name: 'Eel', hp: 14, spd: 210, dmg: 8, xp: 1, r: 11, ai: 'line' },
-    ghost: { name: 'Bonefish', hp: 30, spd: 92, dmg: 9, xp: 3, r: 12, ai: 'zig' },
+    ghost: { name: 'Bonefish', hp: 30, spd: 82, dmg: 8, xp: 3, r: 12, ai: 'zig' },
     angler: { name: 'Angler', hp: 150, spd: 50, dmg: 15, xp: 8, r: 19, ai: 'chase', kbRes: 0.6 },
     shark: { name: 'Shark', hp: 520, spd: 62, dmg: 18, xp: 30, r: 26, ai: 'charge', kbRes: 0.9, big: true },
   };
@@ -134,11 +134,11 @@
   D.bosses = {
     kingcrab: { name: 'King Crab', hp: 5200, spd: 46, dmg: 22, r: 46, xp: 150, coins: 150,
       moves: [{ m: 'charge', n: 2, speed: 520 }, { m: 'radial', n: 14, speed: 150 }, { m: 'summon', enemy: 'crab', n: 6 }, { m: 'slam', n: 3, r: 85 }] },
-    jellyqueen: { name: 'Queen Jelly', hp: 9500, spd: 40, dmg: 24, r: 48, xp: 220, coins: 220,
+    jellyqueen: { name: 'Queen Jelly', hp: 8500, spd: 40, dmg: 24, r: 48, xp: 220, coins: 220,
       moves: [{ m: 'spiral', n: 28, speed: 135 }, { m: 'summon', enemy: 'jelly', n: 8 }, { m: 'radial', n: 18, speed: 140, waves: 2 }, { m: 'slam', n: 4, r: 80 }] },
-    kraken: { name: 'The Kraken', hp: 16000, spd: 44, dmg: 28, r: 52, xp: 320, coins: 320,
+    kraken: { name: 'The Kraken', hp: 12000, spd: 44, dmg: 28, r: 52, xp: 320, coins: 320,
       moves: [{ m: 'slam', n: 6, r: 78 }, { m: 'spiral', n: 36, speed: 150, arms: 2 }, { m: 'charge', n: 2, speed: 540 }, { m: 'summon', enemy: 'squid', n: 8 }] },
-    anglerlord: { name: 'Angler Lord', hp: 26000, spd: 50, dmg: 34, r: 54, xp: 450, coins: 450,
+    anglerlord: { name: 'Angler Lord', hp: 15000, spd: 50, dmg: 34, r: 54, xp: 450, coins: 450,
       moves: [{ m: 'charge', n: 3, speed: 600 }, { m: 'radial', n: 22, speed: 165, waves: 3 }, { m: 'summon', enemy: 'ghost', n: 10 }, { m: 'spiral', n: 44, speed: 160, arms: 3 }, { m: 'slam', n: 5, r: 90 }] },
   };
 
@@ -158,29 +158,55 @@
         [360, 600, 'puffer', 2.4, 1], [420, 600, 'crab', 1.3, 2], [420, 600, 'jelly', 1.3, 2], [480, 600, 'nipper', 0.55, 5]],
       events: [ring(80, 'nipper', 10), elite(120, 'jelly'), swarm(150, 10), ring(200, 'nipper', 18), elite(240, 'crab'), swarm(270, 14, 2), mini(300, 'shark'),
         ring(345, 'jelly', 14), elite(390, 'puffer'), swarm(420, 18, 2), ring(465, 'crab', 16), elite(500, 'jelly'), swarm(540, 22, 3), elite(560, 'crab'), boss(600, 'kingcrab', true)] },
-    { id: 'kelp', name: 'Kelp Forest', hpMul: 1.9, dmgMul: 1.3, xpMul: 1.2, coinMul: 1.4, variant: 1, unlock: { stage: 'reef', time: 300 },
+    { id: 'kelp', name: 'Kelp Forest', hpMul: 1.35, dmgMul: 1.1, xpMul: 1, coinMul: 1.4, variant: 1, unlock: { stage: 'reef', time: 300 },
       bg: { top: '#2fae7d', sand: '#b9c58a', sand2: '#96a86a', deep: '#136b56', tint: 'rgba(30,160,120,0.22)', decor: 'kelp', dark: 0.34 },
       waves: [[0, 70, 'nipper', 0.9, 2], [15, 160, 'squid', 2.6, 1], [70, 200, 'nipper', 0.8, 4], [100, 300, 'seahorse', 3.2, 1], [160, 320, 'squid', 1.7, 2],
         [200, 330, 'jelly', 1.4, 2], [240, 600, 'urchin', 4.5, 1], [300, 600, 'nipper', 0.65, 5], [330, 500, 'seahorse', 2.0, 2], [380, 600, 'squid', 1.2, 3],
         [450, 600, 'crab', 1.1, 3], [500, 600, 'seahorse', 1.6, 2]],
       events: [ring(40, 'nipper', 16), swarm(80, 14), elite(110, 'squid'), ring(150, 'squid', 14), swarm(200, 18, 2), elite(230, 'seahorse'), { t: 270, type: 'wall', enemy: 'urchin', count: 14 },
         mini(300, 'shark'), ring(340, 'jelly', 22), swarm(380, 22, 2), elite(420, 'urchin'), ring(470, 'squid', 22), mini(500, 'shark'), swarm(550, 26, 3), boss(600, 'jellyqueen', true)] },
-    { id: 'wreck', name: 'Sunken Wreck', hpMul: 3.1, dmgMul: 1.65, xpMul: 1.4, coinMul: 1.8, variant: 2, unlock: { stage: 'kelp', time: 300 },
+    { id: 'wreck', name: 'Sunken Wreck', hpMul: 1.8, dmgMul: 1.2, xpMul: 1, coinMul: 1.8, variant: 2, unlock: { stage: 'kelp', time: 300 },
       bg: { top: '#3f6fa8', sand: '#8e8aa0', sand2: '#6f6b86', deep: '#1f2f5c', tint: 'rgba(50,70,150,0.22)', decor: 'wreck', dark: 0.42 },
       waves: [[0, 80, 'ghost', 1.0, 2], [20, 150, 'crab', 2.2, 1], [80, 220, 'ghost', 0.85, 3], [110, 300, 'puffer', 2.4, 1], [150, 330, 'squid', 1.8, 2],
         [220, 600, 'angler', 5.0, 1], [260, 420, 'ghost', 0.7, 4], [300, 600, 'crab', 1.2, 3], [360, 600, 'puffer', 1.6, 2], [420, 600, 'ghost', 0.6, 5],
         [480, 600, 'urchin', 3.0, 1], [500, 600, 'squid', 1.1, 3]],
       events: [ring(40, 'ghost', 18), swarm(75, 16, 2), elite(100, 'crab'), ring(140, 'ghost', 24), mini(180, 'shark'), swarm(220, 20, 2), elite(250, 'angler'), { t: 280, type: 'wall', enemy: 'urchin', count: 16 },
         mini(300, 'shark'), ring(340, 'puffer', 18), swarm(380, 24, 3), elite(420, 'angler'), ring(460, 'crab', 26), mini(500, 'shark'), swarm(550, 30, 3), boss(600, 'kraken', true)] },
-    { id: 'abyss', name: 'Midnight Abyss', hpMul: 4.8, dmgMul: 2.0, xpMul: 1.6, coinMul: 2.3, variant: 3, unlock: { stage: 'wreck', time: 300 },
+    { id: 'abyss', name: 'Midnight Abyss', hpMul: 2.3, dmgMul: 1.35, xpMul: 1, coinMul: 2.3, variant: 3, unlock: { stage: 'wreck', time: 300 },
       bg: { top: '#2a2f6e', sand: '#3a3f6a', sand2: '#2a2e52', deep: '#0b0d28', tint: 'rgba(20,20,80,0.25)', decor: 'abyss', dark: 0.6 },
-      waves: [[0, 80, 'ghost', 0.9, 3], [10, 140, 'jelly', 1.6, 2], [60, 240, 'angler', 5.5, 1], [80, 220, 'squid', 1.5, 2], [140, 320, 'seahorse', 2.0, 2],
+      waves: [[0, 80, 'ghost', 1.0, 2], [10, 140, 'jelly', 2.4, 1], [60, 240, 'angler', 5.5, 1], [80, 220, 'squid', 1.5, 2], [140, 320, 'seahorse', 2.0, 2],
         [200, 600, 'urchin', 3.6, 1], [240, 420, 'ghost', 0.6, 5], [300, 600, 'angler', 3.0, 1], [330, 600, 'squid', 1.0, 3], [400, 600, 'jelly', 0.9, 4],
         [450, 600, 'seahorse', 1.4, 2], [500, 600, 'ghost', 0.5, 6]],
       events: [ring(35, 'ghost', 20), swarm(70, 18, 2), elite(100, 'angler'), ring(135, 'jelly', 26), mini(170, 'shark'), swarm(210, 24, 3), elite(240, 'urchin'), { t: 270, type: 'wall', enemy: 'urchin', count: 18 },
         mini(300, 'shark'), ring(335, 'squid', 24), swarm(375, 28, 3), elite(410, 'angler'), mini(450, 'shark'), ring(480, 'ghost', 34), elite(520, 'angler'), swarm(550, 34, 4), boss(600, 'anglerlord', true)] },
   ];
   D.stage = (id) => D.stages.find((s) => s.id === id) || D.stages[0];
+
+  // How much enemy HP and XP a stage sends in per second around time t (regular enemies only).
+  D.inflow = function (st, t) {
+    let hp = 0, xp = 0, n = 0;
+    for (let k = -5; k <= 5; k++) {
+      const tt = Math.min(D.stageLength - 1, Math.max(0, t + k * 5));
+      for (const w of st.waves) if (tt >= w[0] && tt < w[1]) { const d = D.enemies[w[2]], rate = w[4] / w[3] / 11; hp += d.hp * rate; xp += d.xp * rate; n += rate; }
+    }
+    for (const ev of st.events) if ((ev.type === 'ring' || ev.type === 'swarm' || ev.type === 'wall') && Math.abs(ev.t - t) <= 30) { const d = D.enemies[ev.enemy]; hp += d.hp * ev.count / 60; xp += d.xp * ev.count / 60; n += ev.count / 60; }
+    return { hp, xp, n };
+  };
+  // Every stage is scaled to the same HP and XP flow as stage 1, so they differ by enemy mix and by
+  // their own multipliers, not by accident. Returns { hp, xp } factors for time t.
+  const normCache = {};
+  D.norm = function (st, t) {
+    let tab = normCache[st.id];
+    if (!tab) {
+      tab = normCache[st.id] = [];
+      for (let i = 0; i <= 20; i++) {
+        const a = D.inflow(D.stages[0], i * 30), b = D.inflow(st, i * 30), lim = (v) => Math.min(4, Math.max(0.1, v));
+        tab.push({ hp: lim(a.hp / Math.max(0.01, b.hp)), xp: lim(a.xp / Math.max(0.01, b.xp)) });
+      }
+    }
+    const f = Math.min(19.999, Math.max(0, t / 30)), i = Math.floor(f), k = f - i, A = tab[i], B = tab[i + 1];
+    return { hp: A.hp + (B.hp - A.hp) * k, xp: A.xp + (B.xp - A.xp) * k };
+  };
 
   // ---------------------------------------------------------------- permanent upgrades (bought with coins)
   D.meta = [

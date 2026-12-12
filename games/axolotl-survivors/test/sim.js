@@ -81,19 +81,21 @@ function run(opts) {
     if (!(m in lvAt)) { lvAt[m] = G.p.level; marks[m] = { lv: G.p.level, kills: G.kills, hp: Math.round(G.p.hp), en: G.enemies.length }; }
   }
   const r = AX.Game.result();
-  return { time: G.t, level: G.p.level, kills: G.kills, coins: r.coins, cleared: G.cleared, state: G.state, lvAt, marks, peak, weapons: r.weapons, bossHp: G.boss ? G.boss.hp / G.boss.maxHp : null, dmgTaken: G.dmgTaken, evos: G.evos.length };
+  return { time: G.t, level: G.p.level, kills: G.kills, coins: r.coins, cleared: G.cleared, state: G.state, lvAt, marks, peak, weapons: r.weapons, bossHp: G.boss ? G.boss.hp / G.boss.maxHp : null, dmgTaken: G.dmgTaken, evos: G.evos.length, dmgBy: Object.assign({}, G.dmgBy), lastHit: G.lastHit, hpMax: G.p.maxHp };
 }
 
 if (require.main === module) {
-  const [stage = 'reef', runs = '10', skill = 'avg', meta = '0', char = 'pinky', tune] = process.argv.slice(2);
+  const [stage = 'reef', runs = '10', skill = 'avg', meta = '0', char = 'pinky', tune, maxTime = '780'] = process.argv.slice(2);
   if (tune) Object.assign(D.tune, JSON.parse(tune));
   const res = [];
   const t0 = Date.now();
-  for (let i = 0; i < +runs; i++) res.push(run({ stage, skill, meta: +meta, char, seed: 1000 + i * 77 }));
+  for (let i = 0; i < +runs; i++) res.push(run({ stage, skill, meta: +meta, char, seed: 1000 + i * 77, maxTime: +maxTime }));
   res.sort((a, b) => a.time - b.time);
   const med = (f) => { const v = res.map(f).sort((a, b) => a - b); return v[Math.floor(v.length / 2)]; };
   const fmt = AX.fmtTime;
   console.log(`${stage} ${skill} meta${meta} ${char}: time min ${fmt(res[0].time)} med ${fmt(med((r) => r.time))} max ${fmt(res[res.length - 1].time)} | level med ${med((r) => r.level)} | kills med ${med((r) => r.kills)} | coins med ${med((r) => r.coins)} | cleared ${res.filter((r) => r.cleared).length}/${res.length} | evos med ${med((r) => r.evos)} | peak enemies ${Math.max(...res.map((r) => r.peak))} | ${((Date.now() - t0) / 1000).toFixed(1)}s`);
+  const by = {}; let tot = 0; for (const r of res) for (const k in r.dmgBy) { by[k] = (by[k] || 0) + r.dmgBy[k]; tot += r.dmgBy[k]; }
+  console.log('  damage taken from:', Object.entries(by).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => k + ' ' + Math.round(v / tot * 100) + '%').join(', '), '| deaths:', res.filter((r) => r.state === 'dead').map((r) => fmt(r.time) + ' ' + r.lastHit).join(', '));
   const mid = res[Math.floor(res.length / 2)];
   console.log('  median run by minute:', Object.entries(mid.marks).map(([m, v]) => `${m}m L${v.lv} k${v.kills} hp${v.hp} e${v.en}`).join(' | '));
   console.log('  weapons:', mid.weapons.map((w) => `${w.name} L${w.level} ${Math.round(w.total / 1000)}k`).join(', '), mid.bossHp != null ? `| boss hp left ${(mid.bossHp * 100).toFixed(0)}%` : '');
