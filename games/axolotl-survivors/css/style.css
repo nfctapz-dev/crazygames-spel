@@ -188,9 +188,13 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .res-stat.best b { color: #ffe14d; }
 .res-stat .tag { display: inline-block; margin-top: .2em; padding: .1em .6em; border-radius: .6em; background: #ff3d7a; font-size: 1.6em; font-weight: 700; }
 .res-coins { display: flex; align-items: center; justify-content: center; gap: .8em; margin: 0 0 1em; padding: .5em 1.6em; border-radius: 1.8em; background: rgba(8, 20, 60, .38); }
-.res-coins .ic { width: 5em; height: 5em; }
+.res-coins > .ic { width: 5em; height: 5em; }
 .res-coins b { font-family: 'Lilita One', sans-serif; font-weight: 400; font-size: 5em; color: #ffe14d; text-shadow: 0 .08em 0 rgba(8, 20, 60, .6); }
-.res-coins span { font-size: 2em; opacity: .9; text-align: left; line-height: 1.25; }
+.res-coins > span { font-size: 2em; opacity: .9; text-align: left; line-height: 1.25; }
+.res-coins .dbl { margin-left: 1.4em; font-size: 2.7em; padding: .3em .9em .38em; animation: breathe 1.4s ease-in-out infinite; }
+.res-coins .dbl .two { display: flex; flex-direction: column; align-items: flex-start; line-height: 1; }
+.res-coins .dbl .two .sub { font-size: .52em; margin-top: .15em; }
+.res-coins b.bump { display: inline-block; }
 .res-mid { display: flex; gap: 1.6em; align-items: stretch; }
 .res-scroll { margin-bottom: 1.2em; padding-top: 0; padding-bottom: .2em; }
 #result .panel .title { font-size: 6em; margin: -.1em 0 .1em; }

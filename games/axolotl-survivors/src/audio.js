@@ -8,7 +8,9 @@
   // ---------------------------------------------------------------- graph
   function build(c) {
     ctx = c;
-    master = ctx.createGain(); master.connect(ctx.destination);
+    // everything passes a limiter last, so a busy moment can never clip
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -5; lim.knee.value = 4; lim.ratio.value = 16; lim.attack.value = 0.002; lim.release.value = 0.1; lim.connect(ctx.destination);
+    master = ctx.createGain(); master.connect(lim);
     comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.knee.value = 12; comp.ratio.value = 6; comp.attack.value = 0.003; comp.release.value = 0.12; comp.connect(master);
     sfxBus = ctx.createGain(); sfxBus.connect(comp);
     musicBus = ctx.createGain(); musicLP = ctx.createBiquadFilter(); musicLP.type = 'lowpass'; musicLP.frequency.value = 9000; musicBus.connect(musicLP); musicLP.connect(master);
@@ -32,8 +34,8 @@
     if (!ctx) return;
     const S = AX.S ? AX.S().settings : { sfx: true, music: true }, t = ctx.currentTime;
     master.gain.setTargetAtTime(platformMuted || adMuted ? 0 : 0.9, t, 0.02);
-    sfxBus.gain.setTargetAtTime(S.sfx ? 0.55 : 0, t, 0.02);
-    musicBus.gain.setTargetAtTime(S.music ? (ducked ? 0.16 : 0.34) : 0, t, 0.08);
+    sfxBus.gain.setTargetAtTime(S.sfx ? 1.0 : 0, t, 0.02);
+    musicBus.gain.setTargetAtTime(S.music ? (ducked ? 0.4 : 1.0) : 0, t, 0.08);
     musicLP.frequency.setTargetAtTime(ducked ? 650 : 9000, t, 0.12);
   };
   A.duck = function (on) { ducked = on; A.apply(); };
@@ -123,7 +125,7 @@
   const MAJ = [0, 2, 4, 5, 7, 9, 11], MIN = [0, 2, 3, 5, 7, 8, 10];
   const P = (s) => s.split('|').map((bar) => bar.trim().split(/\s+/).map((x) => (x === '-' ? '-' : x === '.' ? null : +x)));
   const TRACKS = {
-    menu: { bpm: 86, key: 60, scale: MAJ, prog: [1, 6, 4, 5], arp: [1, 3, 5, 8, 5, 3, 5, 3], bass: [0], drums: 0,
+    menu: { vol: 2.4, bpm: 86, key: 60, scale: MAJ, prog: [1, 6, 4, 5], arp: [1, 3, 5, 8, 5, 3, 5, 3], bass: [0], drums: 0,
       form: ['pa', 'pa', 'pam1', 'pam2'], mel: [P('3 - 5 - 8 - 5 - | 3 - 5 - 6 - 5 - | 4 - 6 - 8 - 6 - | 5 - 7 - 9 - 7 -'), P('8 - - 7 5 - 3 - | 6 - - 5 3 - 1 - | 4 - - 6 8 - 6 - | 7 - 5 - 2 - 5 -')] },
     reef: { bpm: 112, key: 60, scale: MAJ, prog: [1, 5, 6, 4], arp: [1, 5, 3, 5, 8, 5, 3, 5], bass: [0, 6, 8, 11, 14], drums: 1,
       form: ['pab', 'pabd', 'pabdm1', 'pabdm2', 'pbdm1', 'pabd', 'pabdm2', 'pabdm1'],
@@ -173,7 +175,7 @@
     if (!tr) { cur = null; return; }
     cur = { name, tr, n: 0, next: ctx.currentTime + 0.08 };
     A._delay.delayTime.setValueAtTime((60 / tr.bpm / 4) * 3, ctx.currentTime);
-    trackGain.gain.cancelScheduledValues(ctx.currentTime); trackGain.gain.setValueAtTime(0.0001, ctx.currentTime); trackGain.gain.exponentialRampToValueAtTime(1, ctx.currentTime + 0.5);
+    trackGain.gain.cancelScheduledValues(ctx.currentTime); trackGain.gain.setValueAtTime(0.0001, ctx.currentTime); trackGain.gain.exponentialRampToValueAtTime(tr.vol || 1, ctx.currentTime + 0.5);
   }
   function tick() {
     if (!ctx || ctx.state !== 'running') return;

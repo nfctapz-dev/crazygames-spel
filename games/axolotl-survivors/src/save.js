@@ -31,6 +31,20 @@
     return S;
   };
   Save.commit = function () { if (root.CG) root.CG.save(KEY, S); };
+  // The platform's cloud save arrived after the game had started: keep whichever has more play time.
+  Save.adopt = function () {
+    const d = root.CG ? root.CG.load(KEY, null) : null;
+    if (d && d.v === 1 && ((d.stats && d.stats.time) || 0) > S.stats.time) {
+      S = Object.assign(fresh(), d);
+      S.stats = Object.assign(fresh().stats, d.stats || {});
+      S.daily = Object.assign(fresh().daily, d.daily || {});
+      S.settings = Object.assign(fresh().settings, d.settings || {});
+      Save.dailyRefresh();
+      return true;
+    }
+    Save.commit();
+    return false;
+  };
   Save.reset = function () { S = fresh(); Save.dailyRefresh(); };
 
   // ---------------------------------------------------------------- permanent upgrades

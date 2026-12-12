@@ -90,7 +90,7 @@
       } else {
         const n = R.quality > 0 ? 4 : 2;
         burst(n, e.x, e.y, 90, 0.5, 5, '#fff', 0, { grav: -70, drag: 2.5 }); burst(n - 1, e.x, e.y, 120, 0.4, 4.4, col, 1, { drag: 4 });
-        P(2, e.x, e.y, 0, 0, 0.22, e.r * 0.7, '#ffffff', { grow: 110, w: 2.4 });
+        P(2, e.x, e.y, 0, 0, 0.24, e.r * 0.7, '#ffffff', { grow: 26, w: 2.6 });
       }
     },
     bossDie(e) {
@@ -101,7 +101,7 @@
     hurt(dmg) { const p = G.p; hurtFlash = 0.55; R.shake(5); num(p.x, p.y - 26, dmg, 'red', 1.15); burst(6, p.x, p.y, 130, 0.5, 5, '#fff', 0, { grav: -60, drag: 2.5 }); },
     revive() { const p = G.p; whiteFlash = 0.5; P(2, p.x, p.y, 0, 0, 0.6, 20, '#7df2ff', { grow: 500, w: 8 }); burst(24, p.x, p.y, 260, 0.9, 8, '#7df2ff', 4, { drag: 2 }); },
     death() { const p = G.p; R.shake(9); burst(22, p.x, p.y, 170, 1.2, 7, '#fff', 0, { grav: -80, drag: 1.5 }); P(2, p.x, p.y, 0, 0, 0.5, 14, '#ffffff', { grow: 260, w: 5 }); },
-    dash(p) { P(2, p.x, p.y, 0, 0, 0.3, 10, '#bff4ff', { grow: 150, w: 3 }); burst(7, p.x, p.y, 70, 0.6, 5, '#fff', 0, { grav: -50, drag: 2 }); },
+    dash(p) { P(2, p.x, p.y, 0, 0, 0.3, 10, '#bff4ff', { grow: 70, w: 3.4 }); burst(7, p.x, p.y, 70, 0.6, 5, '#fff', 0, { grav: -50, drag: 2 }); },
     shake(n) { R.shake(n); },
     slam(x, y, r) { P(3, x, y, 0, 0, 0.25, r * 2.4, '#ffb0a0'); P(2, x, y, 0, 0, 0.35, r * 0.6, '#ffffff', { grow: r * 1.6, w: 5 }); burst(10, x, y, 190, 0.5, 5, '#ffd9c0', 1, { drag: 3 }); R.shake(4); },
     pickup(o) {
@@ -129,7 +129,7 @@
       }
       bolts.push({ p: out, t: 0, life: evo ? 0.2 : 0.16, evo });
     },
-    burst(x, y, r) { if (!inView(x, y, r)) return; P(2, x, y, 0, 0, 0.22, r * 0.4, '#ffd0f0', { grow: r * 2.6, w: 3 }); burst(3, x, y, 110, 0.4, 5, '#fff', 0, { drag: 3 }); },
+    burst(x, y, r) { if (!inView(x, y, r)) return; P(2, x, y, 0, 0, 0.22, r * 0.4, '#ffd0f0', { grow: r * 0.7, w: 3 }); burst(3, x, y, 110, 0.4, 5, '#fff', 0, { drag: 3 }); },
     splash(x, y, rad) { if (!inView(x, y, rad)) return; P(2, x, y, 0, 0, 0.3, rad * 0.3, '#6a3fb0', { grow: rad * 2.2, w: 4 }); burst(9, x, y, 170, 0.5, 5, '#2a1846', 1, { drag: 3.5 }); },
     bubblePop(x, y, r) { if (!inView(x, y, r)) return; P(2, x, y, 0, 0, 0.16, r * 0.9, '#ffffff', { grow: r * 5, w: 1.8 }); },
     levelUp() { const p = G.p; goldFlash = 0.4; celebrate = 0.9; P(2, p.x, p.y, 0, 0, 0.6, 16, '#ffe14d', { grow: 420, w: 7 }); burst(18, p.x, p.y, 230, 0.8, 9, '#ffe14d', 4, { drag: 2.4 }); },
@@ -257,7 +257,7 @@
     if (e.elite && !e.boss) { const g = glowSp(e.mini ? '#ff5a6e' : '#ffd24a'), gk = (e.r / 32) * (2.3 + 0.3 * Math.sin(R.time * 5)); c.globalAlpha = 0.6; put(g, e.x, e.y, gk); c.globalAlpha = 1; }
     c.drawImage(sp.cv, x, y, w, h);
     if (e.flash > 0) {
-      const a = e.boss && e.flash > 0.12 ? 0.55 * Math.abs(Math.sin(R.time * 18)) : Math.min(1, e.flash * 9);
+      const a = e.boss && e.flash > 0.12 ? 0.55 * Math.abs(Math.sin(R.time * 18)) : Math.min(0.85, e.flash * 10);
       if (a > 0.03) { c.globalAlpha = a; c.drawImage(Art.tinted(sp, '#fff').cv, x, y, w, h); c.globalAlpha = 1; }
     }
     if (e.slowT > 0 && !e.boss) { c.globalAlpha = 0.28; c.drawImage(Art.tinted(sp, '#3a7dff').cv, x, y, w, h); c.globalAlpha = 1; }

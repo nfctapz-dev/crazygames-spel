@@ -54,7 +54,7 @@
     $('.logo-wrap').appendChild(Art.logoEl(520));
     root.addEventListener('click', (e) => {
       const b = e.target.closest('[data-act]');
-      if (!b || b.disabled) return;
+      if (!b || b.disabled || UI.adBusy) return;
       if (performance.now() < UI.lock && b.classList.contains('card')) return;
       act(b.dataset.act, b);
     });
@@ -199,13 +199,14 @@
     const next = D.stages.find((s) => !Save.stageUnlocked(s));
     if (next) { const from = D.stage(next.unlock.stage), v = S.bestTime[from.id] || 0; goals += '<div class="goal"><p>Survive ' + fmtTime(next.unlock.time) + ' in ' + from.name + ' to unlock ' + next.name + '</p><div class="bar blue"><i style="transform:scaleX(' + clamp(v / next.unlock.time, 0, 1).toFixed(3) + ')"></i><span>' + fmtTime(v) + ' / ' + fmtTime(next.unlock.time) + '</span></div></div>'; }
     const nc = D.chars.find((ch) => !Save.hasChar(ch.id));
-    if (nc) goals += '<div class="goal"><p>Next axolotl: ' + nc.name + '</p><div class="bar gold"><i style="transform:scaleX(' + clamp(S.coins / nc.cost, 0, 1).toFixed(3) + ')"></i><span>' + fmt(Math.min(S.coins, nc.cost)) + ' / ' + fmt(nc.cost) + ' coins</span></div></div>';
+    if (nc) goals += '<div class="goal"><p>Next axolotl: ' + nc.name + '</p><div class="bar gold nextaxo" data-cost="' + nc.cost + '"><i style="transform:scaleX(' + clamp(S.coins / nc.cost, 0, 1).toFixed(3) + ')"></i><span>' + fmt(Math.min(S.coins, nc.cost)) + ' / ' + fmt(nc.cost) + ' coins</span></div></div>';
     if (!goals) goals = '<div class="goal"><p>You have unlocked everything. Go for a new record in Endless mode!</p></div>';
     const notes = Save.notes(), canBuy = notes.shop + notes.chars > 0;
     els.result.innerHTML = '<div class="panel">' + title +
       '<div class="res-stats"><div class="res-stat ' + (info.newBest ? 'best' : '') + '">' + icon('clock') + '<b>' + fmtTime(res.time) + '</b><span>survived</span>' + (info.newBest ? '<br><span class="tag">NEW BEST!</span>' : '') + '</div>' +
       '<div class="res-stat">' + icon('level') + '<b>' + res.level + '</b><span>level</span></div><div class="res-stat">' + icon('skull') + '<b>' + fmt(res.kills) + '</b><span>enemies defeated</span></div></div>' +
-      '<div class="res-coins">' + icon('coin') + '<b class="count">0</b><span>' + fmt(res.picked) + ' collected<br>+ ' + fmt(res.bonus) + ' survival bonus</span></div>' +
+      '<div class="res-coins">' + icon('coin') + '<b class="count">0</b><span>' + fmt(res.picked) + ' collected<br>+ ' + fmt(res.bonus) + ' survival bonus</span>' +
+      (window.CG && CG.rewardedOk && res.coins >= 20 ? '<button class="btn small pink hit dbl" data-act="double">' + icon('play') + '<span class="two">Double coins<span class="sub">Watch an ad</span></span></button>' : '') + '</div>' +
       '<div class="scroll res-scroll"><div class="res-mid"><div class="res-col"><h3>Damage dealt</h3>' + dmg + '</div><div class="res-col"><h3>Next goals</h3>' + goals + '</div></div></div>' +
       '<div class="row"><button class="btn small hit" data-act="menu">' + icon('home') + 'Menu</button><button class="btn yellow hit" data-act="shop" style="position:relative">' + icon('upgrade') + 'Upgrades' + (canBuy ? '<i class="dotn">!</i>' : '') + '</button><button class="btn green hit" data-act="again">' + icon('play') + 'Play again</button></div></div>';
     show(els.result, true);
@@ -215,6 +216,15 @@
     tick(); sfx('count');
   };
   UI.hideResults = () => show(els.result, false);
+  // The rewarded ad for double coins has answered.
+  UI.doubleDone = function (ok, res) {
+    const b = $('.dbl', els.result), el = $('.count', els.result);
+    if (b) b.remove();
+    const nb = $('.nextaxo', els.result);
+    if (ok && nb) { const cost = +nb.dataset.cost, have = AX.S().coins; $('i', nb).style.transform = 'scaleX(' + clamp(have / cost, 0, 1).toFixed(3) + ')'; $('span', nb).textContent = fmt(Math.min(have, cost)) + ' / ' + fmt(cost) + ' coins'; }
+    if (ok) { if (el) { el.textContent = '+' + fmt(res.coins * 2); el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } sfx('claim'); UI.toast('Coins doubled: <b>+' + fmt(res.coins) + '</b>', 'coin'); }
+    else UI.toast('No ad available right now', 'coin');
+  };
 
   // ---------------------------------------------------------------- main menu
   UI.showMenu = function (on) {
@@ -346,6 +356,7 @@
     else if (name === 'again') M.play();
     else if (name === 'menu') M.toMenu();
     else if (name === 'finish') M.finish();
+    else if (name === 'double') M.doubleCoins();
     else if (name === 'endless') M.endless();
     else if (name === 'stage-' || name === 'stage+') { stageIdx = (stageIdx + (name === 'stage+' ? 1 : -1) + D.stages.length) % D.stages.length; if (Save.stageUnlocked(D.stages[stageIdx])) { S.stage = D.stages[stageIdx].id; Save.commit(); } UI.refreshMenu(); }
     else if (name === 'axo' || name === 'shop' || name === 'quests' || name === 'settings') { if (name === 'quests') questTab = 'daily'; UI.openPanel(name); }

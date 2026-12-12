@@ -162,7 +162,8 @@
     if (e.dead) return;
     dmg *= p.stats.might;
     if (e.boss && e.bs.age > 50) dmg *= 1 + (e.bs.age - 50) * 0.012;
-    e.hp -= dmg; e.flash = 0.1;
+    e.hp -= dmg;
+    if (e.flash < -0.1 || (e.flash <= 0 && dmg > e.maxHp * 0.1)) e.flash = 0.09; // steady damage must not keep an enemy white
     if (w) w.total += dmg;
     if (kb) { const k = kb * (1 - (e.boss ? 0.97 : e.elite ? 0.8 : e.def.kbRes || 0)); e.kx += Math.cos(ang) * k; e.ky += Math.sin(ang) * k; }
     AX.fx.hit(e, dmg);
@@ -407,7 +408,7 @@
     for (let i = 0; i < es.length; i++) {
       const e = es[i];
       if (e.dead) continue;
-      e.t += dt; if (e.flash > 0) e.flash -= dt;
+      e.t += dt; if (e.flash > -1) e.flash -= dt;
       let dx = p.x - e.x, dy = p.y - e.y;
       const d = Math.hypot(dx, dy) || 1; dx /= d; dy /= d;
       if (e.kx || e.ky) { e.x += e.kx * dt; e.y += e.ky * dt; e.kx *= kdec; e.ky *= kdec; if (Math.abs(e.kx) + Math.abs(e.ky) < 2) e.kx = e.ky = 0; }

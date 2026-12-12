@@ -47,5 +47,14 @@
   // hook the real loop: the bot steers after the normal controls are read
   const step = AX.Game.step;
   AX.Game.step = function (dt) { if (T.bot) { T.think(dt); T.pick(); if (q.get('god') && G.p) G.p.hp = G.p.maxHp; } return step(dt); };
+  // ?stage= / ?char= start a run there straight away (unlocks are ignored: test page only)
+  if (q.get('stage') || q.get('char')) {
+    const iv = setInterval(() => {
+      if (!AX.Main || AX.Main.mode === 'boot') return;
+      clearInterval(iv);
+      const S = AX.S(); if (q.get('stage')) S.stage = q.get('stage'); if (q.get('char')) { S.char = q.get('char'); if (!S.chars.includes(S.char)) S.chars.push(S.char); }
+      S.plays = Math.max(1, S.plays); T.did = false; AX.Main.play();
+    }, 30);
+  }
   AX.on('start', () => { if (q.get('ff') && !T.did) { T.did = true; setTimeout(() => { AX.Main.started = true; T.ff(+q.get('ff')); }, 50); } });
 })();

@@ -2,7 +2,7 @@
 (function () {
   const AX = window.AX, D = AX.D, G = AX.G, R = AX.Render, UI = AX.UI, Save = AX.save, CG = window.CG, A = AX.Audio, clamp = AX.clamp;
   const M = (AX.Main = { mode: 'boot', paused: false, started: false });
-  let canvas, last = 0, waitT = 0, hidden = false, confirmAt = 0, firstRun = false, moved = 0, dashUsed = false, dashHint = 0, perfT = 0, perfN = 0, perfBad = 0;
+  let lastRes = null, canvas, last = 0, waitT = 0, hidden = false, confirmAt = 0, firstRun = false, moved = 0, dashUsed = false, dashHint = 0, perfT = 0, perfN = 0, perfBad = 0;
   const keys = new Set(), mouse = { down: false, x: 0, y: 0 }, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, pad = { a: false, start: false };
   const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
@@ -51,10 +51,10 @@
       else if (c === 'KeyR') { if (G.state === 'levelup' && M.mode === 'run') UI.act('reroll'); }
     });
     window.addEventListener('keyup', (e) => keys.delete(e.code));
-    window.addEventListener('blur', () => { keys.clear(); mouse.down = false; endJoy(); if (M.mode === 'run' && M.started && !M.paused && G.state === 'play') M.pause(); });
+    window.addEventListener('blur', () => { keys.clear(); mouse.down = false; endJoy(); if (M.mode === 'run' && M.started && !M.paused && G.state === 'play') M.pause(true); });
     document.addEventListener('visibilitychange', () => {
       hidden = document.hidden;
-      if (hidden) { if (M.mode === 'run' && M.started && !M.paused && G.state === 'play') M.pause(); A.suspend(); } else { A.resume(); last = performance.now(); }
+      if (hidden) { if (M.mode === 'run' && M.started && !M.paused && G.state === 'play') M.pause(true); A.suspend(); } else { A.resume(); last = performance.now(); }
     });
     canvas.addEventListener('pointerdown', (e) => {
       A.unlock();
@@ -99,9 +99,11 @@
     M.started = true; CG.gameplayStart();
     if (!firstRun) UI.hint(null);
   }
-  M.pause = function () {
+  // auto: the window lost focus. The platform tracks focus itself, so only a pause the player
+  // asked for is reported as a gameplay stop.
+  M.pause = function (auto) {
     if (M.mode !== 'run' || M.paused || !M.started || G.state !== 'play') return;
-    M.paused = true; CG.gameplayStop(); UI.showPause(true); A.duck(true); confirmAt = performance.now() + 300;
+    M.paused = true; if (auto !== true) CG.gameplayStop(); UI.showPause(true); A.duck(true); confirmAt = performance.now() + 300;
   };
   M.resume = function () {
     if (!M.paused) return;
@@ -122,14 +124,27 @@
     const S = AX.S(), before = { best: S.bestTime[res.stage] || 0, quests: D.quests.filter((q) => Save.questState(q).done).map((q) => q.id), locked: D.stages.filter((s) => !Save.stageUnlocked(s)).map((s) => s.id), plays: S.plays };
     Save.applyRun(res); S.tutorial = true; Save.commit();
     const info = { newBest: before.plays > 0 && res.time > before.best, quests: D.quests.filter((q) => Save.questState(q).done && !before.quests.includes(q.id)).map((q) => q.name), unlocked: D.stages.find((s) => before.locked.includes(s.id) && Save.stageUnlocked(s)) || null };
+    lastRes = res;
     const done = () => { UI.showHud(false); UI.showResults(res, info); A.music('menu'); A.duck(false); confirmAt = performance.now() + 900; };
-    if (CG.adsEnabled) CG.midgameAd({ pause: () => A.adMute(true), resume: () => A.adMute(false) }).then(done); else done();
+    // a natural break: the run is over and nothing can be clicked until the ad request has answered
+    CG.midgameAd({ pause: () => A.adMute(true), resume: () => A.adMute(false) }).then(done);
   }
+  // Optional rewarded ad on the result screen: doubles the coins of the run that just ended.
+  M.doubleCoins = function () {
+    const res = lastRes;
+    if (!res || res.doubled || UI.adBusy || M.mode !== 'over') return;
+    UI.adBusy = true;
+    CG.rewardedAd({ pause: () => A.adMute(true), resume: () => A.adMute(false) }).then((ok) => {
+      UI.adBusy = false;
+      if (ok && !res.doubled) { res.doubled = true; const S = AX.S(); S.coins += res.coins; S.stats.coins_total += res.coins; Save.commit(); }
+      UI.doubleDone(ok, res);
+    });
+  };
   AX.on('dying', () => { CG.gameplayStop(); A.music(null); UI.hint(null); });
   AX.on('dead', (res) => finish(res));
   AX.on('victory', (res) => { CG.gameplayStop(); CG.happytime(); UI.showVictory(res); confirmAt = performance.now() + 900; A.music('menu'); });
   AX.on('bossSpawn', () => A.music('boss'));
-  AX.on('bossDie', (e) => { CG.happytime(); if (!e.final) A.music(G.stage.id); else A.music(null); });
+  AX.on('bossDie', (e) => { if (!e.final) { CG.happytime(); A.music(G.stage.id); } else A.music(null); });
   AX.on('levelup', () => { keys.clear(); mouse.down = false; endJoy(); confirmAt = performance.now() + 400; });
   AX.on('chest', () => { keys.clear(); mouse.down = false; endJoy(); confirmAt = performance.now() + 500; });
   AX.on('resume', () => { last = performance.now(); });
@@ -186,6 +201,7 @@
     bind();
     const hello = (u) => UI.setUser(u && u.username ? u.username : '');
     CG.getUser().then(hello); CG.onAuth(hello);
+    CG.onLateReady(() => { Save.adopt(); A.apply(); CG.getUser().then(hello); CG.onAuth(hello); if (M.mode === 'menu') UI.showMenu(true); });
     CG.loadingStop();
     const b = document.getElementById('boot'); b.classList.add('out'); setTimeout(() => b.remove(), 450);
     last = performance.now(); requestAnimationFrame(frame);
