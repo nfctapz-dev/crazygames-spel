@@ -2,7 +2,7 @@
 (function () {
   const AX = window.AX, D = AX.D, G = AX.G, R = AX.Render, UI = AX.UI, Save = AX.save, CG = window.CG, A = AX.Audio, clamp = AX.clamp;
   const M = (AX.Main = { mode: 'boot', paused: false, started: false });
-  let lastRes = null, canvas, last = 0, waitT = 0, hidden = false, confirmAt = 0, firstRun = false, moved = 0, dashUsed = false, dashHint = 0, perfT = 0, perfN = 0, perfBad = 0;
+  let lastRes = null, canvas, last = 0, waitT = 0, hidden = false, confirmAt = 0, firstRun = false, moved = 0, dashUsed = false, dashHint = 0, pearlTip = false, perfT = 0, perfN = 0, perfBad = 0;
   const keys = new Set(), mouse = { down: false, x: 0, y: 0 }, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, pad = { a: false, start: false };
   const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
@@ -89,7 +89,7 @@
     R.clear(); R.setStage(st);
     AX.Game.start({ stage: st.id, char: S.char });
     R.warm();
-    M.mode = 'run'; M.paused = false; M.started = false; waitT = 0; firstRun = S.plays === 0; moved = 0; dashUsed = !firstRun; dashHint = 0;
+    M.mode = 'run'; M.paused = false; M.started = false; waitT = 0; firstRun = S.plays === 0; moved = 0; dashUsed = !firstRun; dashHint = 0; pearlTip = false;
     AX.input.x = AX.input.y = 0; AX.input.dash = false; keys.clear(); mouse.down = false;
     UI.showHud(true); UI.hint(moveHint());
     A.music(st.id);
@@ -149,14 +149,15 @@
   AX.on('chest', () => { keys.clear(); mouse.down = false; endJoy(); confirmAt = performance.now() + 500; });
   AX.on('resume', () => { last = performance.now(); });
 
-  // First-run tips: how to swim, then how to dash.
+  // First-run tips: how to swim, what the pearls are for, then how to dash.
   function tutorial(dt) {
     const p = G.p;
     if (p.dashT > 0) dashUsed = true;
     if (!firstRun) return;
     if (p.moving) moved += dt;
-    if (moved > 1.6 && dashHint === 0) { UI.hint(null); dashHint = 1; }
-    if (dashHint === 1 && G.t > 16 && !dashUsed && G.state === 'play') { UI.hint(UI.touch ? 'Tap the blue button to dash through enemies' : 'Press <kbd>Space</kbd> to dash through enemies'); dashHint = 2; }
+    if (moved > 1.6 && dashHint === 0) { dashHint = 1; pearlTip = p.level < 2; UI.hint(pearlTip ? 'Collect pearls <i class="pearl"></i> to level up' : null); }
+    if (pearlTip && (p.level > 1 || G.t > 24)) { pearlTip = false; UI.hint(null); }
+    if (dashHint === 1 && !pearlTip && G.t > 16 && !dashUsed && G.state === 'play') { UI.hint(UI.touch ? 'Tap the blue button to dash through enemies' : 'Press <kbd>Space</kbd> to dash through enemies'); dashHint = 2; }
     if (dashHint === 2 && (dashUsed || G.t > 40)) { UI.hint(null); dashHint = 3; }
   }
   // Drop detail if the device cannot keep up.
