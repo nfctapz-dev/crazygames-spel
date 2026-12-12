@@ -1,0 +1,119 @@
+# Elements, weather, forces and raw materials.
+# Format: see tools/compile.js
+
+# ---------- the four you start with
+💧 Water @elem
+🔥 Fire @elem
+🌍 Earth @elem
+🌬️ Air @elem
++ Fire = Smoke + Heat
++ Water = Ice + Heat, Ice + Fire, Snow + Fire, Snow + Heat, Ice + Sun
+
+# ---------- first mixes
+♨️ Steam @elem = Water + Fire, Water + Heat, Mist + Fire, Puddle + Fire, Mist + Lava, Mist + Heat, Ice + Lava, Rain + Fire, Rain + Lava, Kettle + Fire
+🟤 Mud @elem ^Muddy = Water + Earth, Water + Dust, Earth + Puddle, Puddle + Dust, Mist + Dust, Earth + Rain, Rain + Dust
+🌁 Mist @elem.w ^Misty = Water + Air, Air + Puddle, Cloud + Earth, Cloud + Hill
+🟠 Lava @elem = Fire + Earth, Earth + Energy, Stone + Energy
+💨 Smoke @elem ^Smoky = Fire + Air
+🌡️ Heat @elem.w ^Hot = Fire + Fire, Sun + Sun, Fire + Energy
+🌫️ Dust @elem ^Dusty = Earth + Air, Earth + Wind, Mud + Wind, Stone + Air, Mud + Sun
+🍃 Wind @elem.w ^Windy = Air + Air, Air + Hill, Air + Energy, Fan + Air
+
+# ---------- second mixes
+☁️ Cloud @elem.w ^Cloudy = Steam + Air, Mist + Air, Mist + Mist, Steam + Mist, Steam + Dust, Steam + Wind, Sky + Water, Sky + Mist, Sky + Steam
+🌧️ Rain @elem.w ^Rainy = Water + Mist, Cloud + Water, Mist + Puddle, Mist + Wind, Cloud + Mist, Cloud + Puddle, Cloud + Heat, Sky + Puddle
+🗿 Stone @elem = Water + Lava, Earth + Lava, Air + Lava, Lava + Wind, Lava + Cold, Mud + Pressure, Sand + Pressure, Clay + Pressure
+⚡ Energy @elem.w ~Turbo = Heat + Heat, Wind + Pressure, Sun + Wind, Lightning + Lightning, Fuel + Fire
+🗜️ Pressure @elem.w = Steam + Steam, Steam + Fire, Steam + Heat, Stone + Mountain, Ocean + Ocean
+🟧 Clay @elem = Earth + Mud, Air + Mud, Mud + Sand, Mud + Stone, River + Mud
+🔘 Ash @elem = Fire + Dust, Earth + Smoke, Smoke + Dust, Lava + Dust, Fire + Paper, Volcano + Wind, Fire + Tree, Wildfire + Forest, Fire + Plant
+◾ Soot @elem = Fire + Smoke, Smoke + Stone, Chimney + Smoke, Smoke + Wall
+🏭 Smog @elem.w = Air + Smoke, Mist + Smoke, Steam + Smoke, Smoke + Wind, Smoke + Cloud, City + Smoke, Factory + Air, Car + Air
+🤢 Sludge @elem = Mud + Smoke, Mud + Oil, Mud + Soot, Swamp + Trash, Factory + River, Mud + Ash
+🥵 Hot Air @elem.w = Heat + Wind, Fire + Wind, Fire + Cloud
+🟨 Sand @elem ^Sandy = Dust + Dust, Heat + Dust, Stone + Wind, Stone + Water, Stone + Wave, Stone + Dust, Stone + Time, Glass + Time, Desert + Wind, Beach + Wind, Stone + Hammer
+🥶 Cold @elem.w = Hill + Wind, Mountain + Wind, Mountain + Air, Night + Wind, Ice + Air, Snow + Air, Mountain + Sky, Winter + Air
+🌑 Darkness @elem.w ^Dark = Smoke + Smoke, Night + Night, Shadow + Shadow, Cave + Night, Smoke + Sky, Cave + Shadow
+🌪️ Tornado @elem.w = Wind + Wind, Wind + Storm, Wind + Energy, Storm + Storm
+🤧 Sneeze @elem.w = Air + Dust, Dust + Human, Pepper + Human, Pollen + Human, Flower + Dust, Feather + Human
+🌋 Eruption @elem.w = Lava + Smoke, Volcano + Pressure, Volcano + Energy, Volcano + Earthquake, Volcano + Volcano, Volcano + Heat
+🧱 Brick @thing = Fire + Mud, Mud + Lava, Mud + Heat, Clay + Fire, Clay + Heat, Clay + Sun, Stone + Clay, Clay + Kiln
+
+# ---------- weather
+⛈️ Storm @elem.w ^Stormy = Cloud + Wind, Rain + Wind, Cloud + Energy, Rain + Rain, Cloud + Cloud, Rain + Energy, Cloud + Darkness, Rain + Darkness
+🌩️ Lightning @elem.w = Storm + Energy, Storm + Cloud, Storm + Sky, Storm + Fire, Storm + Electricity, Cloud + Electricity, Storm + Light
+🔊 Thunder @elem.w = Lightning + Sound, Lightning + Sky, Lightning + Air, Storm + Sound, Lightning + Cloud, Lightning + Drum
+❄️ Snow @elem.w ^Snowy = Rain + Cold, Cloud + Cold, Rain + Mountain, Mist + Cold, Water + Winter, Rain + Winter, Steam + Cold
+🧊 Ice @elem ~Frozen = Water + Cold, Puddle + Cold, Snow + Cold, Snow + Pressure, Water + Snow, Pond + Cold, Freezer + Water, Rain + Snow
+🌨️ Hail @elem.w = Stone + Cloud, Ice + Cloud, Ice + Rain, Ice + Storm, Ice + Sky, Storm + Cold
+🌈 Rainbow @sky.w = Rain + Sun, Rain + Light, Mist + Sun, Waterfall + Sun, Sun + Cloud, Mist + Light, Prism + Light, Rain + Sunrise, Sky + Paint
+🌀 Hurricane @elem.w = Tornado + Sea, Tornado + Ocean, Storm + Ocean, Storm + Sea, Tornado + Water, Tornado + Tornado, Storm + Wave
+🌬️ Blizzard @elem.w = Snow + Wind, Snow + Storm, Snow + Tornado, Snow + Snow, Storm + Winter
+🌊 Flood @elem.w = Rain + River, Rain + City, River + River, Storm + River, Rain + Village, Rain + House, Rain + Time, Rain + Field, Dam + Explosion
+🌊 Tsunami @elem.w = Wave + Earthquake, Wave + Wave, Ocean + Earthquake, Sea + Earthquake, Wave + Eruption, Wave + Meteor
+📳 Earthquake @elem.w = Earth + Pressure, Earth + Wave, Earth + Explosion, Mountain + Energy, Earth + Thunder, Earth + Giant
+🔥 Wildfire @elem.w = Fire + Forest, Fire + Grass, Lightning + Forest, Lightning + Tree, Fire + Jungle, Forest + Heat, Lightning + Grass
+🏜️ Sandstorm @elem.w = Dust + Wind, Sand + Wind, Desert + Tornado, Sand + Tornado, Dust + Tornado, Dune + Wind
+🟤 Mudslide @elem.w = Mud + Hill, Mud + Mountain, Rain + Hill, Hill + Flood, Mud + Earthquake
+🏔️ Avalanche @elem.w = Snow + Mountain, Snow + Earthquake, Snow + Sound, Snow + Hill, Snow + Echo, Mountain + Blizzard
+🏜️ Drought @elem.w ~Dry = Desert + Field, Field + Heat, Sun + Field, River + Heat, Lake + Heat, Farm + Sun, Desert + Farm
+🥶 Frost @elem.w ^Frosty = Cold + Grass, Cold + Window, Cold + Plant, Cold + Night, Mist + Ice, Cold + Morning
+🧊 Icicle @elem = Ice + Roof, Ice + Cave, Frost + Roof, Ice + House, Water + Frost, Ice + Tree
+🌫️ Quicksand @land = Sand + Swamp, Desert + Swamp, Sand + Sludge, Sand + Water, Sand + Puddle
+🌡️ Summer @idea = Sun + Heat, Sun + Day, Sun + Beach, Heat + Day, Sun + Season, Heat + Season, Beach + Day, Sun + Year
+🍂 Autumn @idea = Summer + Wind, Summer + Cold, Leaf + Wind, Summer + Rain, Tree + Wind, Leaf + Season, Summer + Time, Leaf + Cold
+⛄ Winter @idea = Autumn + Cold, Autumn + Snow, Snow + Season, Cold + Season, Snow + Time, Cold + Time, Autumn + Time, Ice + Season, Snow + Year, Cold + Year
+🌷 Spring @idea = Winter + Sun, Winter + Heat, Winter + Flower, Flower + Season, Winter + Time, Rain + Season, Winter + Plant, Flower + Rain
+🗓️ Season @idea = Summer + Winter, Spring + Autumn, Year + Weather, Time + Weather
+🌦️ Weather @idea = Sky + Rain, Sky + Wind, Sky + Cloud, Sky + Snow
+
+# ---------- light, sound and forces
+🌟 Light @elem.w ~Glowing = Sun + Energy, Sun + Sky, Fire + Darkness, Fire + Night, Energy + Darkness, Lightning + Night, Star + Night, Fire + Glass, Electricity + Glass
+👤 Shadow @elem.w = Light + Stone, Light + Tree, Light + Human, Light + Wall, Light + Darkness, Sun + Tree, Sun + Human, Sun + Wall, Light + Mountain, Sun + Mountain
+📢 Sound @elem.w ^Loud = Air + Wave, Wind + Wave
++ Sound = Thunder + Air, Human + Wind, Bell + Air, Drum + Air, Explosion + Air, Wind + Cave, Human + Air, Wind + Reed
+🗣️ Echo @elem.w = Sound + Mountain, Sound + Cave, Sound + Canyon, Sound + Valley, Sound + Sound, Sound + Wall, Sound + Hill
+⬇️ Gravity @idea = Earth + Apple, Planet + Pressure
++ Gravity = Planet + Energy, Earth + Space, Moon + Earth, Planet + Planet, Scientist + Apple, Black Hole + Energy
+💥 Explosion @elem.w ^Explosive = Fire + Pressure, Gunpowder + Fire, Fire + Oil, Dynamite + Fire, Energy + Pressure, Gunpowder + Spark, Fire + Hot Air, Volcano + Water, Fireworks + Fireworks
+🎇 Spark @elem.w = Stone + Metal, Fire + Electricity, Electricity + Metal, Metal + Metal, Lightning + Metal, Electricity + Air
+🔌 Electricity @elem.w ~Electric = Energy + Metal, Lightning + Wire, Energy + Wire, Solar Panel + Sun, Lightning + Water, Spark + Wire, Dam + River, Battery + Wire, Lightning + Human, Magnet + Wire
+🧲 Magnet @thing
++ Magnet = Metal + Gravity, Iron + Electricity, Iron + Lightning, Iron + Energy
+☢️ Radiation @elem.w ^Radioactive = Energy + Atom, Atom + Explosion, Sun + Space, Atom + Atom, Star + Energy
+☣️ Acid @elem = Water + Poison, Lemon + Pressure, Sludge + Pressure, Rain + Smog, Vinegar + Pressure, Sludge + Water, Volcano + Lake
+☠️ Poison @elem ~Toxic = Snake + Tooth, Mushroom + Swamp, Sludge + Plant, Potion + Snake, Snake + Water, Spider + Water, Scorpion + Water, Acid + Food, Plant + Swamp, Frog + Jungle, Witch + Apple
+🧨 Gunpowder @thing = Coal + Sulfur, Soot + Sulfur, Ash + Sulfur, Coal + Salt, Fire + Sulfur, Charcoal + Sulfur
+🟡 Sulfur @elem = Volcano + Stone, Volcano + Smoke, Lava + Stone, Eruption + Stone, Hot Spring + Stone, Volcano + Air, Geyser + Stone
+⚪ Bubble @thing = Soap + Water, Soap + Air
++ Bubble = Soap + Wind, Gum + Air, Foam + Air, Soda + Air, Fish + Air, Water + Hot Air, Soap + Human
+☁️ Foam @elem = Bubble + Bubble, Wave + Beach, Soap + Wave, Soap + Sponge, Sea + Wind, Soap + Bath, Wave + Sand, Milk + Steam
+🟩 Slime @elem ^Slimy = Swamp + Life, Snail + Path, Sludge + Life, Glue + Water, Snail + Water, Slug + Earth, Swamp + Pond, Algae + Mud, Frog + Swamp, Glue + Paint
+
+# ---------- stones and metals
+🖤 Obsidian @elem = Lava + Glass, Lava + Sea, Lava + Ocean, Lava + Lake, Lava + Pond, Glass + Volcano, Lava + River
+⚫ Coal @elem = Stone + Soot, Stone + Darkness, Wood + Pressure, Swamp + Pressure, Plant + Pressure, Forest + Pressure, Tree + Pressure, Fossil + Fire
+💎 Diamond @elem = Coal + Pressure, Gem + Pressure, Coal + Time, Coal + Volcano, Crystal + Pressure, Coal + Earthquake, Coal + Mountain
+🔷 Gem @elem = Stone + Pressure, Stone + Rainbow, Crystal + Tool, Stone + Treasure, Mine + Rainbow, Cave + Rainbow, Stone + Jeweler
+🔮 Crystal @elem = Gem + Cave, Salt + Time, Ice + Stone, Gem + Light, Glass + Magic, Cave + Light, Ice + Magic, Stone + Magic, Gem + Ice, Salt + Cave
+🔩 Metal @elem = Stone + Fire, Stone + Heat, Ore + Fire, Ore + Heat, Stone + Furnace, Ore + Furnace, Stone + Forge, Ore + Tool, Mine + Fire, Stone + Blacksmith
+⛏️ Ore @elem = Stone + Mine, Mountain + Mine, Stone + Miner, Cave + Miner, Mountain + Miner, Stone + Pickaxe, Mountain + Pickaxe, Cave + Pickaxe, Earth + Pickaxe, Earth + Miner
+🔗 Steel @elem = Metal + Coal, Iron + Coal, Metal + Furnace, Iron + Fire, Iron + Furnace, Metal + Forge, Iron + Forge, Metal + Charcoal
+⚙️ Iron @elem = Metal + Earth, Ore + Coal, Ore + Forge, Metal + Mountain, Metal + Rust
+🥇 Gold @elem ~Golden = Metal + Sun, Metal + Rainbow, Metal + Light, Ore + Sun, Ore + Rainbow, Metal + Treasure, River + Ore, Metal + King, Ore + Light, Alchemist + Metal, Metal + Honey, Leprechaun + Metal, Metal + Crown
+🥈 Silver @elem = Metal + Moon, Ore + Moon, Metal + Mirror, Metal + Star, Ore + Star, Metal + Night, Gold + Moon, Metal + Snow, Metal + Ice
+🥉 Bronze @elem = Copper + Tin, Copper + Metal, Gold + Rust, Silver + Rust, Copper + Fire, Statue + Metal, Copper + Forge, Gold + Silver
+🔶 Copper @elem = Metal + Wire, Ore + Lightning, Ore + Electricity, Metal + Coin, Ore + Wire, Metal + Pipe, Metal + Lava
+🥫 Tin @elem = Metal + Can, Ore + Can, Metal + Soup, Metal + Bean, Ore + Water, Metal + Toy, Metal + Rain
+🔸 Rust @elem ^Rusty = Metal + Water, Metal + Air, Metal + Time, Iron + Water, Iron + Rain, Iron + Time, Steel + Time, Steel + Rain, Metal + Mist, Metal + Sea, Car + Time, Iron + Air, Robot + Rain
+💠 Glass @elem = Sand + Fire, Sand + Heat, Sand + Lava, Sand + Lightning, Sand + Energy, Sand + Furnace, Sand + Electricity, Desert + Lightning, Beach + Lightning, Sand + Volcano
+🧂 Salt @food ^Salty = Sea + Sun, Sea + Heat, Ocean + Sun, Ocean + Heat, Sea + Fire, Ocean + Fire, Sea + Stone, Sea + Sand, Ocean + Sand, Tear + Sun, Sea + Time
+🛢️ Oil @elem ^Oily = Fossil + Pressure, Fossil + Time, Dinosaur + Time, Coal + Water
++ Oil = Sunflower + Pressure, Dinosaur + Pressure, Fossil + Earth, Whale + Lamp, Plankton + Pressure, Peanut + Pressure
+⛽ Fuel @elem = Oil + Heat, Oil + Factory, Oil + Pressure, Oil + Car, Oil + Engine, Corn + Factory, Oil + Furnace, Oil + Scientist
+🥤 Plastic @elem = Oil + Chemistry, Oil + Tool, Oil + Machine, Fuel + Factory, Oil + Laboratory, Fuel + Chemistry, Rubber + Factory, Oil + Toy
+🧤 Rubber @elem ~Bouncy = Tree + Sap, Sap + Heat, Sap + Fire, Jungle + Sap, Sap + Sulfur, Oil + Tree, Sap + Factory, Sap + Tool, Sap + Sun
+🟡 Wax @elem = Bee + Honeycomb, Honeycomb + Heat, Honeycomb + Fire, Bee + Beehive, Oil + Cold, Honeycomb + Tool, Beehive + Heat, Beehive + Fire, Oil + Ice
+🧴 Glue @thing ~Sticky = Sap + Water, Horse + Pot, Slime + Tool
++ Glue = Sap + Paper, Slime + Paper, Rubber + Water, Sap + Pot, Milk + Vinegar, Slime + Bottle, Sap + Bottle, Fish + Pot
+🌍 Atmosphere @sky = Air + Planet, Sky + Planet, Air + Pressure, Sky + Pressure, Air + Gravity, Sky + Sky, Cloud + Planet

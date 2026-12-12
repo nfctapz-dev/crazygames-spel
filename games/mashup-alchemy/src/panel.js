@@ -1,0 +1,118 @@
+// The list of everything found: search, sort, theme filter, and where a drag onto the board begins.
+(function () {
+  const MA = window.MA, U = MA.U, Mix = MA.Mix, G = MA.Game;
+  const P = (MA.Panel = {});
+  const PAGE = 120;
+  const FILTERS = [{ id: 'all', name: 'All', icon: '✨' }, { id: 'els', name: 'Elements', icon: '⚗️' }, { id: 'mash', name: 'Mashups', icon: '🧬' }]
+    .concat(Mix.themes.map((t, i) => ({ id: 't' + i, name: t.name, icon: t.icon, theme: i })));
+  let listEl, filtersEl, searchEl, sortBtn, clearX;
+  let filter = 'all', query = '', items = [], shown = 0, down = null;
+
+  function compute() {
+    const f = FILTERS.find((x) => x.id === filter) || FILTERS[0];
+    let keys = G.list(f.id === 'mash' ? 'mash' : f.id === 'all' ? 'all' : 'els');
+    items = [];
+    for (let i = keys.length - 1; i >= 0; i--) {                  // newest first
+      const it = Mix.get(keys[i]);
+      if (!it || (f.theme != null && it.theme !== f.theme)) continue;
+      if (query && !it.name.toLowerCase().includes(query)) continue;
+      items.push(it);
+    }
+    const az = G.S().sort === 'az';
+    if (az) items.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+    if (query) {                                                   // names that start with the search come first
+      const first = items.filter((it) => it.name.toLowerCase().startsWith(query));
+      items = first.concat(items.filter((it) => !it.name.toLowerCase().startsWith(query)));
+    }
+  }
+  function chipFor(it) {
+    const c = MA.chip(it);
+    if (!it.mash && G.S().set.dots && G.isHot(it.key)) c.classList.add('hot');
+    return c;
+  }
+  function more(upTo) {
+    const frag = document.createDocumentFragment(), end = Math.min(items.length, Math.max(shown + PAGE, upTo || 0));
+    for (; shown < end; shown++) frag.append(chipFor(items[shown]));
+    listEl.append(frag);
+  }
+  function render(keep) {
+    const top = listEl.scrollTop, had = shown;
+    U.clear(listEl); shown = 0;
+    if (!items.length) {
+      listEl.append(U.el('div.empty', { text: query ? 'Nothing found for "' + query + '"' : filter === 'mash' ? 'No mashups yet. Mix two things that have no recipe and see what happens!' : 'Nothing here yet. Keep mixing!' }));
+      return;
+    }
+    more(keep ? had : 0);
+    listEl.scrollTop = keep ? top : 0;
+  }
+  function head() {
+    const n = G.list('all').length;
+    searchEl.placeholder = 'Search ' + U.fmt(n) + ' things';
+    sortBtn.textContent = G.S().sort === 'az' ? 'A–Z' : 'New';
+    sortBtn.title = G.S().sort === 'az' ? 'Sorted by name' : 'Newest first';
+    clearX.hidden = !query;
+  }
+  P.refresh = function (keep) { compute(); render(keep !== false); head(); };
+  // A new thing was found: show it at the top with a glow.
+  P.onFound = function (key) {
+    compute(); render(true); head();
+    const node = listEl.querySelector('.chip[data-key="' + key + '"]');
+    if (node) U.flash(node, 'fresh', 1800);
+  };
+  P.setFilter = function (id) {
+    filter = id;
+    for (const b of filtersEl.children) b.classList.toggle('on', b.dataset.id === id);
+    const on = filtersEl.querySelector('.on');
+    if (on && on.scrollIntoView) { const r = on.getBoundingClientRect(), fr = filtersEl.getBoundingClientRect(); if (r.left < fr.left || r.right > fr.right) filtersEl.scrollLeft += r.left - fr.left - 20; }
+    P.refresh(false);
+  };
+  P.focusSearch = function () { searchEl.focus(); };
+  P.rectOf = (key) => { const n = listEl.querySelector('.chip[data-key="' + key + '"]'); return n ? n.getBoundingClientRect() : null; };
+
+  P.init = function () {
+    listEl = U.$('#list'); filtersEl = U.$('#filters'); searchEl = U.$('#search'); sortBtn = U.$('#btn-sort'); clearX = U.$('#search-x');
+    for (const f of FILTERS) filtersEl.append(U.el('button.filter' + (f.id === filter ? '.on' : ''), { type: 'button', title: f.name, data: { id: f.id }, onclick: () => { MA.sfx.click(); P.setFilter(f.id); } }, [U.el('span.ico', { text: f.icon }), U.el('span.fl', { text: f.name })]));
+    // the wheel moves these rows sideways
+    for (const row of [filtersEl, U.$('#wishes')]) row.addEventListener('wheel', (e) => { row.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
+    sortBtn.addEventListener('click', () => { G.S().sort = G.S().sort === 'az' ? 'new' : 'az'; G.commit(); MA.sfx.click(); P.refresh(false); });
+    searchEl.addEventListener('input', () => { query = searchEl.value.trim().toLowerCase(); P.refresh(false); });
+    searchEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { searchEl.value = ''; query = ''; searchEl.blur(); P.refresh(false); e.stopPropagation(); }
+      else if (e.key === 'Enter' && items.length) { const n = listEl.querySelector('.chip'); MA.Board.tapItem(items[0].key, n ? n.getBoundingClientRect() : null); searchEl.select(); }
+    });
+    clearX.addEventListener('click', () => { searchEl.value = ''; query = ''; P.refresh(false); searchEl.focus(); });
+    listEl.addEventListener('scroll', () => { if (shown < items.length && listEl.scrollTop + listEl.clientHeight > listEl.scrollHeight - 320) more(); });
+
+    // A press on a thing: a tap adds it to the board, a drag carries it there.
+    // With a finger the list also scrolls, so a thing is only picked up after a short hold.
+    listEl.addEventListener('pointerdown', (e) => {
+      const node = e.target.closest('.chip');
+      if (!node || down || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      MA.Audio.unlock();
+      const d = (down = { key: node.dataset.key, node, id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), touch: e.pointerType !== 'mouse', picked: false, moved: false, timer: 0 });
+      if (d.touch) d.timer = setTimeout(() => { if (down === d && !d.moved) { d.picked = true; node.classList.add('picked'); MA.sfx.pick(); } }, 190);
+    });
+    window.addEventListener('pointermove', (e) => {
+      const d = down;
+      if (!d || e.pointerId !== d.id) return;
+      const far = Math.hypot(e.clientX - d.sx, e.clientY - d.sy);
+      if (d.touch && !d.picked) { if (far > 9) { d.moved = true; clearTimeout(d.timer); } return; }
+      if (far > (d.touch ? 6 : 5)) { down = null; clearTimeout(d.timer); d.node.classList.remove('picked'); MA.Board.dragFromPanel(d.key, e); }
+    });
+    const end = (e) => {
+      const d = down;
+      if (!d || e.pointerId !== d.id) return;
+      down = null; clearTimeout(d.timer); d.node.classList.remove('picked');
+      if (e.type !== 'pointerup' || d.moved) return;
+      if (d.touch && d.picked && performance.now() - d.t0 > 520) { MA.UI.info(d.key); return; }   // a long press shows the card
+      MA.Board.tapItem(d.key, d.node.getBoundingClientRect());
+    };
+    window.addEventListener('pointerup', end);
+    window.addEventListener('pointercancel', end);
+    // while a thing is being carried the list must not scroll under the finger
+    listEl.addEventListener('touchmove', (e) => { if ((down && down.picked) || MA.Board.dragging()) e.preventDefault(); }, { passive: false });
+    listEl.addEventListener('contextmenu', (e) => { e.preventDefault(); const node = e.target.closest('.chip'); if (node) { if (down) { clearTimeout(down.timer); down.node.classList.remove('picked'); down = null; } MA.UI.info(node.dataset.key); } });
+    G.on('change', (out) => { if (out.isNew) P.onFound(out.key); });
+    P.refresh(false);
+  };
+})();

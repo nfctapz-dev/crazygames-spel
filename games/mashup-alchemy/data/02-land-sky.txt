@@ -1,0 +1,96 @@
+# Land, water and sky.
+
+# ---------- water
+💦 Puddle @land = Water + Water, Rain + Path, Rain + Road, Rain + Hole
+🔵 Pond @land = Water + Puddle, Puddle + Puddle, Puddle + Hole, Rain + Garden, Puddle + Frog, Garden + Water, Puddle + Duck
+🟦 Lake @land = Pond + Pond, Water + Pond, River + Hole, Rain + Valley, Pond + River, Mountain + Pond, Water + Valley, River + Valley, Glacier + Sun
+🌊 Sea @land.n = Lake + Lake, Water + Lake, Lake + Salt, Water + Salt, River + Salt, Lake + River, Pond + Salt, Ocean + Land
+🌊 Ocean @land.n = Sea + Sea, Water + Sea, Sea + Planet, Sea + Whale, Water + Planet
+🏞️ River @land = Water + Hill, Puddle + Hill, Water + Mountain, Stream + Stream, Glacier + Heat, Lake + Hill, Snow + Mountain Range, Water + Canyon
+💧 Stream @land = River + Stone, River + Forest, Water + Forest, Puddle + Mountain, Rain + Stone, Water + Path, River + Hill
+〰️ Wave @land.w ^Wavy = Water + Wind, Puddle + Wind, Ocean + Wind, Lake + Wind, Sea + Moon, Ocean + Moon, Water + Earthquake, Pond + Wind
+💦 Waterfall @land = River + Mountain, River + Cliff, Stream + Cliff, River + Canyon, Stream + Mountain, River + Gravity, Lake + Cliff, Stream + Hill
+♨️ Geyser @land = Earth + Steam, Steam + Hill, Steam + Lava, Steam + Stone, Volcano + Steam, Hot Spring + Pressure, Steam + Mountain, Hole + Steam
+🧖 Hot Spring @land = Water + Steam, Steam + Puddle, Steam + Mud, Puddle + Lava, Puddle + Heat, Pond + Heat, Volcano + Pond, Pond + Steam, Geyser + Pond
+🟢 Swamp @land = Water + Mud, Earth + Mist, Mud + Mud, Mud + Mist, Mud + Puddle, Mud + Pond, Mud + Plant, Pond + Moss, Mud + Grass, Lake + Mud, Pond + Reed, Forest + Flood, Mud + Tree
+🏖️ Beach @land = Sand + Lake, Sea + Land, Sand + Summer, Desert + Sea, Sand + Sun
+🏝️ Island @land = Ocean + Volcano, Sea + Volcano, Sea + Hill, Ocean + Hill, Sea + Mountain, Ocean + Mountain, Ocean + Earth, Sea + Earth, Beach + Sea, Sea + Palm Tree, Ocean + Stone
+🏝️ Archipelago @land = Island + Island, Island + Volcano, Island + Earthquake, Ocean + Mountain Range
+🐠 Reef @land = Coral + Coral, Coral + Sea, Coral + Ocean, Coral + Stone, Coral + Fish, Coral + Island, Coral + Wall, Coral + Time
+🏝️ Lagoon @land = Reef + Lake, Island + Lake, Reef + Island, Beach + Lake, Reef + Pond, Sea + Pond, Island + Pond
+🕳️ Abyss @land ~Deep = Ocean + Darkness, Ocean + Hole, Sea + Darkness, Ocean + Canyon, Sea + Hole, Ocean + Pressure, Hole + Darkness, Hole + Hole
+🧊 Glacier @land = Ice + Mountain, Ice + Time, Ice + River, Ice + Valley, Ice + Hill, Ice + Ice
+🧊 Iceberg @land.o = Ice + Sea, Ice + Ocean, Glacier + Sea, Glacier + Ocean, Ice + Wave, Glacier + Water, Ice + Lake, Ice + Island
+🐻 North Pole @land = Ice + Planet, Snow + Planet, Ice + Compass, Cold + Planet, Compass + Cold
+🏞️ Oasis @land = Desert + Water, Desert + Pond, Desert + Lake, Desert + Palm Tree, Desert + Puddle, Desert + Tree, Dune + Water, Desert + Rain, Desert + Garden
+
+# ---------- land
+⛰️ Hill @land = Earth + Earth, Mountain + Time, Earth + Grass, Dune + Grass, Anthill + Giant
+🏔️ Mountain @land = Earth + Hill, Hill + Hill, Stone + Hill, Earth + Earthquake, Hill + Earthquake, Stone + Earthquake, Hill + Sky, Hill + Giant
+🏔️ Mountain Range @land = Mountain + Mountain, Mountain + Earthquake, Mountain + Land, Mountain + Valley, Mountain + Wall, Mountain + Continent
+🌋 Volcano @land = Fire + Hill, Lava + Hill, Lava + Lava, Fire + Lava, Smoke + Hill, Heat + Hill, Lava + Mountain, Fire + Mountain, Lava + Heat, Mountain + Pressure, Mountain + Smoke, Mountain + Heat, Lava + Pressure, Mountain + Explosion
+🏞️ Valley @land = Mountain + Hole, Mountain + Field, Mountain + Meadow, Glacier + Time
+🏜️ Canyon @land = River + Desert, River + Time, Valley + Desert, Valley + Time, Stream + Desert, River + Sandstone, Earthquake + Desert, Desert + Hole, Valley + Stone
+🧗 Cliff @land = Mountain + Wave, Mountain + Beach, Hill + Wave, Canyon + Wall, Beach + Stone
+🕳️ Cave @land = Mountain + Darkness, Hill + Hole, Stone + Hole, Mountain + Bear, Cliff + Hole, Mountain + Bat, Stone + Bat
+🕳️ Hole @land.o = Earth + Shovel, Earth + Mole, Earth + Tool, Earth + Rabbit, Earth + Meteor, Earth + Worm, Sock + Time, Donut + Knife, Earth + Dog, Cheese + Mouse
+🌙 Crater @land = Meteor + Moon, Meteor + Land, Volcano + Explosion, Moon + Hole, Asteroid + Earth, Meteor + Desert, Volcano + Hole, Asteroid + Moon, Meteor + Planet
+🏜️ Desert @land = Earth + Heat, Sand + Sand, Sand + Land, Dune + Dune, Sand + Cactus, Land + Heat, Land + Drought, Sand + Time, Sand + Earth, Forest + Drought, Sand + Camel
+🏜️ Dune @land = Hill + Dust, Hill + Sand
+👣 Path @land = Earth + Dust, Forest + Human, Human + Grass, Field + Human, Earth + Human, Meadow + Human, Jungle + Human, Garden + Stone, Hill + Human, Forest + Animal, Earth + Shoe
+🌍 Land @land
+🌎 Continent @land = Land + Land, Land + Mountain Range, Land + Planet, Land + Time, Land + Giant, Island + Time
+🌲 Forest @land = Tree + Tree, Tree + Land, Tree + Hill, Tree + Mountain, Tree + Earth, Tree + Time, Tree + Rain, Tree + Animal, Bush + Tree, Tree + Moss, Tree + Wolf, Pine + Pine, Tree + Deer, Tree + Bear, Oak + Oak
+🌴 Jungle @land = Forest + Monkey, Forest + Vine, Tree + Vine, Forest + Parrot, Forest + Swamp, Forest + Tiger, Tree + Monkey, Forest + Snake, Palm Tree + Palm Tree, Forest + Summer
+🌴 Rainforest @land = Jungle + Rain, Jungle + River, Jungle + Jungle, Jungle + Cloud, Jungle + Mist, Jungle + Storm
+🌾 Meadow @land = Grass + Flower, Grass + Land, Grass + Hill, Field + Flower, Grass + Butterfly, Grass + Sun, Grass + Spring, Grass + Valley, Flower + Flower, Grass + Rabbit, Grass + Bee
+🌾 Field @land = Earth + Plow, Earth + Farmer, Grass + Farmer, Meadow + Farmer, Land + Farmer, Earth + Seed, Grass + Plow, Meadow + Plow, Land + Plow, Grass + Grass, Meadow + Tool, Earth + Tractor, Forest + Axe
+🦁 Savanna @land = Grass + Heat, Meadow + Heat, Desert + Grass, Grass + Lion, Grass + Zebra, Meadow + Lion, Grass + Giraffe, Meadow + Drought, Grass + Elephant, Desert + Meadow
+🌾 Prairie @land = Meadow + Wind, Meadow + Meadow, Field + Wind, Grass + Wind, Meadow + Horse, Grass + Cowboy, Meadow + Land, Grass + Horse, Field + Field
+🥶 Tundra @land = Land + Cold, Land + Snow, Land + Ice, Meadow + Cold, Field + Cold, Meadow + Snow, Land + Frost, Forest + Cold, Desert + Cold, Desert + Snow, Field + Snow, Moss + Cold, Land + Winter
+🌙 Night @sky = Sky + Darkness, Sky + Moon, Moon + Darkness, Day + Darkness, Day + Moon, Sun + Darkness, Day + Time, Sunset + Time, Moon + Time, Evening + Time, Sky + Star, Sky + Owl, Day + Owl, Day + Star, Sunset + Darkness, Sky + Bat
+
+# ---------- sky and space
+🌤️ Sky @sky = Air + Wind, Air + Cloud
+☀️ Sun @sky ^Sunny = Sky + Fire, Sky + Heat, Sky + Energy, Sky + Light, Sky + Lava, Sky + Day, Fire + Space, Star + Planet, Light + Day, Sky + Summer, Fire + Planet, Sky + Gold, Star + Heat
+🌙 Moon @sky = Sky + Stone, Sky + Night, Sky + Cheese, Stone + Night, Planet + Stone, Night + Light, Planet + Night, Sky + Silver, Stone + Space, Sun + Night, Earth + Night
+⭐ Star @sky = Sky + Spark, Night + Spark, Sky + Diamond, Space + Light, Sun + Time, Night + Diamond, Space + Energy, Sky + Firefly, Night + Firefly, Moon + Spark
+🌞 Day @sky = Sunrise + Time, Morning + Time, Sun + Earth, Sun + Planet, Sun + Rooster
+🌅 Sunrise @sky = Sun + Horizon, Night + Rooster, Sun + Morning, Night + Sunlight, Sun + Hill
+🌇 Sunset @sky = Sun + Evening, Day + Evening, Sunrise + Day, Sun + City, Sunrise + Night, Sunrise + Evening
+🌄 Morning @sky = Sunrise + Sky, Sunrise + Human, Day + Rooster, Sunrise + Breakfast, Day + Breakfast, Sunrise + Coffee, Day + Coffee, Sunrise + Bird, Sunrise + Farmer
+🌆 Evening @sky = Sunset + Sky, Sunset + Day, Sunset + Human, Day + Shadow, Sunset + Dinner, Day + Dinner, Sunset + City
+🕛 Midnight @sky
+🌌 Space @sky = Star + Star
+🪐 Planet @sky.e = Space + Land, Star + Earth, Space + Continent, Sun + Stone, Space + Ocean
+🔴 Mars @sky.e = Planet + Rust, Planet + Desert, Planet + Sand, Planet + Alien, Planet + Rover, Planet + Dust, Planet + Sandstorm, Planet + Robot
+🪐 Saturn @sky.e = Planet + Ring, Planet + Circle, Planet + Jewelry
+🟠 Jupiter @sky.e = Planet + Giant, Planet + Storm, Planet + Hurricane, Planet + King, Planet + Tornado
+⚪ Venus @sky.e = Planet + Love, Planet + Heat, Planet + Volcano, Planet + Acid, Planet + Smog, Planet + Morning, Planet + Evening, Planet + Lava
+☿️ Mercury @sky.e = Planet + Speed, Planet + Metal, Planet + Thermometer, Planet + Day
+🔵 Neptune @sky.e = Planet + Ocean, Planet + Wind, Planet + Trident
+❄️ Pluto @sky.e = Planet + Dog, Planet + Darkness, Planet + Dwarf, Planet + Sadness, Planet + Glacier, Planet + Tear
+🌌 Galaxy @sky.e = Star + Space, Space + Space, Star + Tornado, Space + Hurricane, Solar System + Solar System, Star + Hurricane, Star + Milk, Space + Tornado, Star + Universe, Space + Milk
+🌌 Milky Way @sky.e = Galaxy + Milk, Galaxy + Earth, Galaxy + Sun, Galaxy + Cow, Galaxy + Human, Galaxy + Night, Galaxy + Chocolate, Galaxy + Solar System, Space + Cow
+🌠 Universe @sky.e ~Cosmic = Galaxy + Galaxy, Space + Time, Galaxy + Space
+☀️ Solar System @sky.e = Planet + Orbit, Sun + Orbit, Star + Orbit, Sun + Mars, Sun + Saturn, Sun + Jupiter, Sun + Family
+⭕ Orbit @sky.a = Planet + Gravity, Moon + Gravity, Moon + Circle, Satellite + Gravity, Planet + Wheel, Space + Circle, Moon + Planet, Satellite + Planet, Space + Gravity, Rocket + Gravity
+☄️ Comet @sky.o = Ice + Space, Ice + Star, Meteor + Ice, Asteroid + Ice, Snowball + Space, Space + Snow, Ice + Orbit, Star + Tail, Meteor + Tail, Asteroid + Tail, Space + Tail
+☄️ Meteor @sky.o = Stone + Star, Asteroid + Atmosphere, Asteroid + Fire, Asteroid + Sky, Stone + Atmosphere
+🌑 Asteroid @sky.o = Stone + Orbit, Space + Mountain, Planet + Explosion, Space + Hill, Meteor + Space, Stone + Galaxy, Space + Dust, Space + Sand, Stone + Solar System, Space + Potato, Moon + Explosion
+🌠 Shooting Star @sky.o = Star + Speed, Meteor + Night, Meteor + Wish, Star + Wish, Star + Gravity, Comet + Night, Star + Wind, Star + Arrow, Star + Bow, Meteor + Light, Star + Rocket
+✨ Constellation @sky = Star + Line, Star + Story, Star + Map, Star + Drawing, Star + Zodiac, Star + Astronomer, Star + Hunter
+⚫ Black Hole @sky.e = Star + Pressure
+💥 Supernova @sky.w = Star + Explosion, Sun + Explosion, Star + Dynamite, Star + Time, Star + Fireworks, Sun + Pressure, Star + Eruption
+🌫️ Nebula @sky.e = Space + Cloud, Space + Mist, Space + Smoke, Supernova + Time, Space + Rainbow, Star + Cloud, Galaxy + Cloud, Space + Steam, Star + Mist, Supernova + Dust
+🌘 Eclipse @sky.w = Moon + Shadow, Sun + Shadow
+🌌 Aurora @sky.w = Sky + North Pole, Night + North Pole, Sun + Magnet, Sky + Magnet, Night + Rainbow, Sun + Atmosphere, Sky + Tundra, Night + Tundra, Rainbow + North Pole, Sky + Electricity, Night + Electricity, Atmosphere + Electricity, Rainbow + Cold
+🌅 Horizon @sky = Sky + Sea, Sky + Ocean, Sky + Land, Sky + Line, Sea + Line, Sky + Desert, Sky + Field, Ocean + Line, Land + Line, Sky + Prairie
+🌕 Full Moon @sky = Moon + Moon, Moon + Wolf, Moon + Werewolf
+🌙 Moonlight @sky.w = Full Moon + Night, Full Moon + Sea, Full Moon + Lake, Moon + Window, Full Moon + Window
+🌞 Sunlight @sky.w = Sun + Window, Sun + Glass, Day + Window, Sun + Plant, Sun + Leaf
+✨ Starlight @sky.w = Star + Window, Star + Telescope, Star + Sea, Star + Lake, Star + Eye, Constellation + Light, Star + Glass
+💫 Big Bang @sky.w = Universe + Explosion, Universe + Time, Universe + Birth, Space + Explosion, Universe + Energy, Universe + Egg, Universe + Dynamite, Time + Explosion, Universe + Pressure
+🌀 Wormhole @sky.e = Space + Hole, Black Hole + Black Hole, Space + Tunnel, Space + Worm, Black Hole + Time, Space + Portal, Universe + Hole, Black Hole + Tunnel, Space + Door, Galaxy + Hole
+📏 Light Year @sky.a
+♈ Zodiac @sky.a = Constellation + Year, Constellation + Animal, Star + Calendar, Constellation + Circle, Star + Birthday, Constellation + Luck, Constellation + Fortune Teller

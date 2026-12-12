@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#17143a">
+<title>Mashup Alchemy</title>
+<link rel="stylesheet" href="css/style.css">
+<script src="https://sdk.crazygames.com/crazygames-sdk-v3.js"></script>
+</head>
+<body>
+<div id="app">
+  <header id="top">
+    <button id="rank" class="rank" type="button" aria-label="Your rank"><span class="rank-icon"></span><span class="rank-text"><b class="rank-name"></b><span class="rank-bar"><i></i><em></em></span></span></button>
+    <div id="logo" aria-hidden="true">Mashup <span>Alchemy</span></div>
+    <div class="top-buttons">
+      <button id="btn-hint" class="pill hint" type="button" aria-label="Hint"><span class="ico">💡</span><b></b><small></small></button>
+      <button id="btn-album" class="pill" type="button" aria-label="Album"><span class="ico">📖</span><span class="lbl">Album</span></button>
+      <button id="btn-settings" class="pill" type="button" aria-label="Settings"><span class="ico">⚙️</span></button>
+    </div>
+  </header>
+  <div id="wishes" class="scroll"></div>
+  <main id="board">
+    <div id="watermark" aria-hidden="true"><div class="wm-title">Mashup <span>Alchemy</span></div><div class="wm-sub">Drag one thing onto another</div></div>
+    <div id="chips"></div>
+    <div id="hintcard" hidden></div>
+    <button id="btn-clear" class="ghost" type="button" hidden><span class="ico">🧹</span> Clear</button>
+    <div id="coach" hidden></div>
+  </main>
+  <aside id="panel">
+    <div class="panel-head">
+      <label class="search"><span class="ico">🔍</span><input id="search" type="text" inputmode="search" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="30" placeholder="Search"><button id="search-x" type="button" aria-label="Clear search" hidden>✕</button></label>
+      <button id="btn-sort" class="mini" type="button" aria-label="Sort"></button>
+    </div>
+    <div id="filters" class="scroll"></div>
+    <div id="list" class="scroll"></div>
+    <div id="trash" aria-hidden="true"><span>🗑️</span> Drop here to remove</div>
+  </aside>
+</div>
+<canvas id="fx"></canvas>
+<div id="toasts"></div>
+<div id="modal" hidden></div>
+<div id="boot"><div class="boot-box"><div class="boot-title">Mashup <span>Alchemy</span></div><div class="boot-bar"><i></i></div></div></div>
+<script src="lib/cg.js"></script>
+<script src="src/data.js"></script>
+<script src="src/util.js"></script>
+<script src="src/mix.js"></script>
+<script src="src/game.js"></script>
+<script src="src/audio.js"></script>
+<script src="src/fx.js"></script>
+<script src="src/board.js"></script>
+<script src="src/panel.js"></script>
+<script src="src/ui.js"></script>
+<script src="src/main.js"></script>
+</body>
+</html>
