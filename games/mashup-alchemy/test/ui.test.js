@@ -209,6 +209,8 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     await page.mouse.click(...(await listPos(page, pair[1]))); await page.waitForTimeout(600);
     s = await state(page);
     ok(s.mash === 1 && await page.evaluate(() => !!document.querySelector('#chips .chip.mash')), 'two things without a recipe make a mashup: ' + pair[2]);
+    await page.waitForTimeout(1500);
+    ok(await page.evaluate(() => { const t = document.querySelector('#toasts .toast.tip'); return !!t && /mashup/.test(t.textContent) && t.getBoundingClientRect().right <= document.getElementById('board').getBoundingClientRect().right + 1; }) && (await page.evaluate(() => MA.Game.S().seen & 1)) === 1, 'the first mashup explains itself once');
     if (shots) await page.screenshot({ path: `${shots}/x-mashup.png` });
     await page.click('#filters .filter[data-id="mash"]'); await page.waitForTimeout(150);
     ok(await page.evaluate(() => document.querySelectorAll('#list .chip.mash').length === 1), 'the mashup filter lists it');

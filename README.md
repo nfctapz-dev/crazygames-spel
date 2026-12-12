@@ -1,6 +1,15 @@
 # CrazyGames-spel
 
-15 webbspel för CrazyGames, byggda med Phaser 3 (ingen byggprocess, bara HTML och JavaScript).
+Webbspel för CrazyGames. De äldre är byggda med Phaser 3, de nyare i ren HTML och JavaScript.
+
+## Mashup Alchemy (senaste spelet)
+`games/mashup-alchemy/` är ett kombinera-och-upptäck-spel: dra eller tryck ihop två saker och få en ny. 1 563 saker och cirka 17 400 recept i 14 teman, och par utan recept ger en mashup ("Pizza Dragon"), så allt går att blanda med allt. Önskningar, daglig önskning, tips, rang och album. Ren HTML/CSS/JavaScript, ljud görs i kod, bilderna är enhetens emoji.
+
+- Recepten skrivs i `data/*.txt` (formatet står överst i `tools/compile.js`). `node tools/compile.js` kontrollerar dem och skriver `src/data.js`. Flaggor: `--puns`, `--icons`, `--dead`, `--why Namn`.
+- `src/mix.js` är blandningsmotorn (recept, ordlekar och mashup-reglerna med spärrlistan för namn), `src/game.js` är regler och sparfil utan DOM.
+- Testa (körs från `games/mashup-alchemy/`): `node test/mix.test.js` (alla par), `node test/bot.test.js` (tempo), `node test/ui.test.js` (Playwright, dator och mobil), `node test/sdk.test.js` (mot en SDK-attrapp och i en ram). `MA_DIR=../../dist/mashup-alchemy` kör webbläsartesterna mot den packade filen.
+- Paketera: `scripts/build-mashup.sh` ger `dist/mashup-alchemy.zip` (cirka 165 KB). `node scripts/mashup-preview.js <mapp>` gör en fristående testsida utan SDK.
+- Omslag och video: `node scripts/mashup-media/covers.js <mapp>`, `node scripts/mashup-media/record.js <land|port> <mapp>` och sedan `scripts/axolotl-media/cut.py`.
 
 ## Lucky Vault (huvudspelet)
 `games/lucky-vault/` är en casinoplattform med virtuella marker (inga riktiga pengar) och tio spel: Mines, Multiplier (crash), Dice, Hi-Lo, Tower, Peg Drop, Wheel, Limbo, Blackjack och Storm Roulette (europeiskt hjul med blixtnummer som ger 50x till 500x på rak siffra, 97,30 % RTP). Ren HTML/CSS/JavaScript utan Phaser, grafik och ljud görs i kod. Ersätter Neon Dare.

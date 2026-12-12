@@ -1,0 +1,87 @@
+<!doctype html>
+<!-- The store covers. ?fmt=land (1920x1080) | port (800x1200) | square (800x800), &scale=1.35 renders the same picture larger.
+     Rendered to PNG by scripts/mashup-media/covers.js. The title is the only text. Emoji: Noto Color Emoji (open licence). -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mashup Alchemy cover</title>
+<style>
+@font-face { font-family: 'Lilita One'; src: url(../fonts/lilita-one-latin-400-normal.woff2) format('woff2'); font-display: block; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #120c3a; }
+#c { position: absolute; left: 0; top: 0; overflow: hidden; transform-origin: 0 0; font-family: 'Lilita One', sans-serif;
+  background: radial-gradient(120% 95% at 50% 58%, #7a45e8 0%, #4a2bb8 30%, #24186e 62%, #120c3a 100%); }
+#stars, #rays, #glow, #bits, #eq, #title { position: absolute; }
+#stars { inset: 0; }
+#stars i { position: absolute; border-radius: 50%; background: #fff; }
+/* light rays behind the result */
+#rays { width: 2400px; height: 2400px; margin: -1200px 0 0 -1200px; border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg, rgba(255, 226, 110, .3) 0deg 7deg, rgba(255, 226, 110, 0) 7deg 18deg);
+  -webkit-mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, .55) 22%, transparent 52%); mask: radial-gradient(circle, #000 0%, rgba(0, 0, 0, .55) 22%, transparent 52%); }
+#glow { width: 1100px; height: 1100px; margin: -550px 0 0 -550px; border-radius: 50%; background: radial-gradient(circle, rgba(255, 233, 140, .95) 0%, rgba(255, 196, 70, .55) 22%, rgba(255, 150, 60, .18) 45%, transparent 66%); }
+/* a thing: the game's white chip, here as a square tile with only the picture */
+.tile { position: absolute; display: grid; place-items: center; background: linear-gradient(#ffffff, #eef0ff); border-radius: 24%; box-sizing: border-box;
+  box-shadow: 0 calc(var(--s) * .07) 0 var(--c, #ff8a3d), 0 calc(var(--s) * .13) calc(var(--s) * .16) rgba(8, 4, 40, .55); width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); }
+.tile span { font-family: 'Noto Color Emoji', sans-serif; font-size: calc(var(--s) * .66); line-height: 1; transform: translateY(2%); }
+.tile.result { background: linear-gradient(#ffffff, #fff6d6); box-shadow: 0 0 0 calc(var(--s) * .035) #ffd93d, 0 calc(var(--s) * .075) 0 calc(var(--s) * .035) #e39a12, 0 calc(var(--s) * .15) calc(var(--s) * .12) calc(var(--s) * .01) rgba(60, 20, 10, .45); }
+.tile.far { filter: brightness(.9); }
+.op { position: absolute; color: #ffd93d; font-size: var(--s); line-height: 1; transform: translate(-50%, -54%); -webkit-text-stroke: calc(var(--s) * .16) #1b1150; paint-order: stroke fill; text-shadow: 0 calc(var(--s) * .08) 0 #1b1150; }
+.spark { position: absolute; width: var(--s); height: var(--s); margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2); background: #fff7c9;
+  clip-path: polygon(50% 0, 60% 40%, 100% 50%, 60% 60%, 50% 100%, 40% 60%, 0 50%, 40% 40%); filter: drop-shadow(0 0 calc(var(--s) * .12) #ffd93d); }
+#title { left: 0; right: 0; text-align: center; color: #fff; line-height: .92; white-space: nowrap; letter-spacing: .01em;
+  -webkit-text-stroke: calc(var(--t) * .15) #1b1150; paint-order: stroke fill; text-shadow: 0 calc(var(--t) * .075) 0 #1b1150, 0 calc(var(--t) * .14) calc(var(--t) * .12) rgba(8, 4, 40, .6); font-size: var(--t); }
+#title b { font-weight: 400; color: #ffd93d; }
+</style>
+</head>
+<body>
+<div id="c">
+  <div id="stars"></div>
+  <div id="rays"></div>
+  <div id="glow"></div>
+  <div id="bits"></div>
+  <div id="eq"></div>
+  <div id="title"></div>
+</div>
+<script>
+const q = new URLSearchParams(location.search), fmt = q.get('fmt') || 'land', scale = +(q.get('scale') || 1);
+const SIZE = { land: [1920, 1080], port: [800, 1200], square: [800, 800] }[fmt];
+const [W, H] = SIZE, c = document.getElementById('c');
+c.style.width = W + 'px'; c.style.height = H + 'px'; c.style.transform = 'scale(' + scale + ')';
+const COL = { fire: '#ff7a3d', animal: '#ff9f43', myth: '#b06cff', food: '#ff6b81', tech: '#4cc9f0', sky: '#5b8cff', ride: '#ff5d5d', plant: '#4cd964', people: '#ffb84d', place: '#2ec4b6' };
+const el = (cls, css, text) => { const d = document.createElement('div'); d.className = cls; Object.assign(d.style, css || {}); if (text != null) d.textContent = text; return d; };
+const tile = (emoji, x, y, s, col, cls, rot) => { const t = el('tile' + (cls ? ' ' + cls : ''), { left: x + 'px', top: y + 'px', transform: rot ? 'rotate(' + rot + 'deg)' : '' }); t.style.setProperty('--s', s + 'px'); t.style.setProperty('--c', COL[col] || col); const sp = document.createElement('span'); sp.textContent = emoji; t.append(sp); return t; };
+const op = (ch, x, y, s) => { const o = el('op', { left: x + 'px', top: y + 'px' }, ch); o.style.setProperty('--s', s + 'px'); return o; };
+const spark = (x, y, s, rot) => { const o = el('spark', { left: x + 'px', top: y + 'px', transform: 'rotate(' + (rot || 0) + 'deg)' }); o.style.setProperty('--s', s + 'px'); return o; };
+
+// one layout per format: the sum in the middle, the answer large and glowing, more finds drifting at the edges
+const L = {
+  land: { title: { top: 54, size: 178, lines: false }, a: [372, 668, 300], plus: [596, 668, 150], b: [820, 668, 300], eq: [1050, 668, 150], r: [1386, 650, 440],
+    bits: [['🦄', 150, 232, 150, 'myth', -10], ['🤖', 1760, 268, 150, 'tech', 9], ['🍕', 128, 962, 140, 'food', 8], ['🚀', 1790, 944, 150, 'ride', -8], ['🌈', 705, 986, 118, 'sky', -5], ['👻', 1070, 1004, 112, 'myth', 7], ['🧙', 60, 600, 110, 'myth', 6], ['👽', 1868, 610, 110, 'myth', -6]],
+    sparks: [[1130, 432, 74, 0], [1672, 420, 96, 12], [1700, 880, 60, 0], [1140, 884, 52, 20], [252, 470, 44, 0], [968, 486, 36, 0]] },
+  port: { title: { top: 62, size: 150, lines: true }, a: [226, 512, 236], plus: [400, 512, 120], b: [574, 512, 236], eq: [400, 668, 120], r: [400, 900, 372],
+    bits: [['🦄', 96, 772, 128, 'myth', -9], ['🤖', 706, 776, 128, 'tech', 9], ['🍕', 92, 1092, 122, 'food', 8], ['🚀', 712, 1090, 126, 'ride', -8], ['🌈', 62, 354, 96, 'sky', -6], ['👻', 742, 356, 96, 'myth', 7]],
+    sparks: [[166, 930, 60, 0], [640, 944, 72, 12], [612, 716, 44, 0], [196, 708, 40, 18], [560, 1120, 44, 0], [244, 1126, 34, 0]] },
+  square: { title: { top: 30, size: 116, lines: true }, a: [262, 362, 164], plus: [400, 362, 92], b: [538, 362, 164], eq: [400, 464, 72], r: [400, 638, 264],
+    bits: [['🦄', 108, 640, 124, 'myth', -9], ['🤖', 692, 640, 124, 'tech', 9], ['🍕', 76, 372, 94, 'food', 8], ['🚀', 724, 372, 94, 'ride', -8]],
+    sparks: [[224, 522, 44, 0], [590, 512, 52, 12], [228, 752, 40, 18], [580, 760, 36, 0]] },
+}[fmt];
+
+// stars: the same on every run
+let seed = 11; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+const stars = document.getElementById('stars');
+for (let i = 0; i < (fmt === 'land' ? 150 : 100); i++) { const s = 1.5 + rnd() * rnd() * 5; stars.append(el('', { left: rnd() * W + 'px', top: rnd() * H + 'px', width: s + 'px', height: s + 'px', opacity: (0.25 + rnd() * 0.6).toFixed(2) })); }
+
+for (const id of ['rays', 'glow']) Object.assign(document.getElementById(id).style, { left: L.r[0] + 'px', top: L.r[1] + 'px' });
+const bits = document.getElementById('bits'), eq = document.getElementById('eq');
+for (const [e, x, y, s, col, rot] of L.bits) if (s) bits.append(tile(e, x, y, s, col, 'far', rot));
+for (const [x, y, s, rot] of L.sparks) eq.append(spark(x, y, s, rot));
+eq.append(tile('🦎', L.a[0], L.a[1], L.a[2], 'animal', '', -4), tile('🔥', L.b[0], L.b[1], L.b[2], 'fire', '', 4));
+eq.append(op('+', L.plus[0], L.plus[1], L.plus[2]));
+if (L.eq[2]) eq.append(op('=', L.eq[0], L.eq[1], L.eq[2]));
+eq.append(tile('🐉', L.r[0], L.r[1], L.r[2], 'myth', 'result', 0));
+const title = document.getElementById('title');
+title.style.top = L.title.top + 'px'; title.style.setProperty('--t', L.title.size + 'px');
+title.innerHTML = L.title.lines ? 'Mashup<br><b>Alchemy</b>' : 'Mashup <b>Alchemy</b>';
+(document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => requestAnimationFrame(() => requestAnimationFrame(() => { document.body.dataset.done = '1'; })));
+</script>
+</body>
+</html>

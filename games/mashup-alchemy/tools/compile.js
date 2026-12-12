@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Compiles data/*.txt into src/data.js and checks the recipe graph.
-// Usage: node tools/compile.js [--quiet] [--puns] [--dead] [--single]
+// Usage: node tools/compile.js [--quiet] [--puns] [--icons] [--dead] [--single]
 //
 // Data lines:
 //   EMOJI Name @theme[.class] [~Adj] [^Adj] [>Alias] [= A + B, C + D, ...]
@@ -152,6 +152,34 @@ for (const e of els) {
   }
 }
 
+// ---------------------------------------------------------------- pictures for compound names
+// Many things share one emoji (ten kinds of bird). A thing whose name is made of two other things, and whose
+// emoji another thing uses too, shows both parts instead: "Catfish" is 🐱🐟 and "Night Owl" is 🌙🦉.
+// KEEP_ICON lists the names whose own emoji is the better picture.
+const KEEP_ICON = new Set([
+  'Butterfly', 'Hot Dog', 'Cupcake', 'Pancake', 'Strawberry', 'Carrot', 'Peanut', 'Chestnut', 'Ice Cream', 'Light Bulb',
+  'Keyboard', 'Firecracker', 'Birthday', 'Video Game', 'Board Game', 'Hot Spring', 'Christmas Tree', 'Honeycomb', 'Lifeguard', 'Sunscreen',
+  'Supermarket', 'Smartphone', 'Minivan', 'Mini Golf', 'Longbow', 'Softball', 'Bouncy Ball', 'Spotlight', 'Sweetheart', 'Sweet Tooth',
+  'Sweet Pea', 'Clockwork', 'Network', 'Roadwork', 'Teamwork', 'Kingfisher', 'Giant Squid', 'Peppermint', 'Buttercup', 'Hamburger',
+  'Chicken Wing', 'Sourdough', 'Fast Food', 'Bouncy Castle', 'Lifeboat', 'Fire Truck', 'Hot Air Balloon', 'Jetpack', 'Spaceship', 'Crystal Ball',
+  'Broomstick', 'Rubber Duck', 'Rubber Chicken', 'Grapefruit', 'Sawfish', 'Sawmill',
+].map(norm));
+const iconUse = new Map(), iconTaken = new Set(), icons = [];
+for (const e of els) { iconUse.set(e.emoji, (iconUse.get(e.emoji) || 0) + 1); iconTaken.add(e.emoji); }
+for (const e of els) {
+  e.icon2 = '';
+  if (iconUse.get(e.emoji) < 2 || KEEP_ICON.has(norm(e.name))) continue;
+  const n = compact(e.name);
+  for (let k = 1; k < n.length && !e.icon2; k++) {
+    const A = modForm.get(n.slice(0, k)), B = headForm.get(n.slice(k));
+    if (A == null || B == null || A === e.i || B === e.i || els[A].emoji === els[B].emoji) continue;
+    const icon = els[A].emoji + els[B].emoji;
+    if (iconTaken.has(icon)) continue;
+    iconTaken.add(icon); e.icon2 = icon;
+    icons.push(e.emoji + ' ' + e.name + ' -> ' + icon + '  (' + els[A].name + ' + ' + els[B].name + ')');
+  }
+}
+
 // plain recipes
 const kept = new Array(N).fill(0), overridden = [];
 let capped = 0;
@@ -210,6 +238,7 @@ if (!quiet) {
   console.log('never used as an ingredient: ' + dead.length + ', only one recipe: ' + single.length);
   if (args.includes('--dead')) console.log(dead.map((e) => e.name).join(', '));
   if (args.includes('--single')) console.log(single.map((e) => e.name).join(', '));
+  if (args.includes('--icons')) { console.log('--- two-part pictures (' + icons.length + ')'); console.log(icons.join('\n')); const left = new Map(); for (const e of els) if (!e.icon2) left.set(e.emoji, (left.get(e.emoji) || []).concat(e.name)); console.log('--- still shared: ' + [...left].filter(([, v]) => v.length > 1).length + ' emoji, ' + [...left].filter(([, v]) => v.length > 1).reduce((t, [, v]) => t + v.length, 0) + ' things'); }
   if (args.includes('--puns')) { console.log('--- wordplay recipes'); console.log(puns.join('\n')); console.log('--- wordplay blocked by a "!" recipe'); console.log(blocked.join('\n')); console.log('--- plain recipes overridden by wordplay'); console.log(overridden.join('\n')); }
   const why = args.indexOf('--why'); if (why >= 0) { const e = byNorm.get(norm(args[why + 1] || '')); if (!e) console.log('no such element'); else { console.log(e.name + ' (depth ' + depth[e.i] + ') is made by: ' + list.filter((r) => r.r === e.i).map((r) => els[r.a].name + ' + ' + els[r.b].name + (r.pun ? ' (wordplay)' : '')).join(', ')); console.log('and makes: ' + list.filter((r) => r.a === e.i || r.b === e.i).map((r) => els[r.a === e.i ? r.b : r.a].name + ' > ' + els[r.r].name).join(', ')); } }
   for (const w of warnings) console.log('warning: ' + w);
@@ -227,7 +256,7 @@ const out = {
   themes: THEMES.map((t) => ({ id: t[0], name: t[1], icon: t[2], color: t[3] })),
   w: W,
   base: BASE.map((b) => byNorm.get(norm(b)).i),
-  els: els.map((e) => [e.emoji, e.name, e.theme, e.cls, e.adj, e.padj, e.alias].join('|')).join('\n'),
+  els: els.map((e) => [e.emoji, e.name, e.theme, e.cls, e.adj, e.padj, e.alias, e.icon2].join('|').replace(/\|+$/, '')).join('\n'),
   rec: list.filter((r) => !r.pun).map((r) => b36(r.a) + b36(r.b) + b36(r.r)).join(''),
   pun: list.filter((r) => r.pun).map((r) => b36(r.a) + b36(r.b) + b36(r.r)).join(''),
   depth: depth.map((d) => d.toString(36)).join(''),

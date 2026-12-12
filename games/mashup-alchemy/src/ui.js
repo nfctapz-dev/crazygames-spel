@@ -110,9 +110,10 @@
   // ---------------------------------------------------------------- messages
   UI.toast = function (content, cls) {
     const t = el('div.toast' + (cls ? '.' + cls.split(' ').join('.') : ''), null, content);
-    while (toastsEl.children.length > 2) toastsEl.firstChild.remove();
+    const most = boardEl.clientHeight < 330 ? 2 : 3;                 // a short board (phones) must not vanish behind messages
+    while (toastsEl.children.length >= most) toastsEl.firstChild.remove();
     toastsEl.append(t);
-    setTimeout(() => t.remove(), cls && cls.includes('big') ? 3050 : 2750);
+    setTimeout(() => t.remove(), cls && cls.includes('tip') ? 6550 : cls && cls.includes('big') ? 3050 : 2750);
     return t;
   };
   const bigToast = (small, it, cls) => UI.toast([el('small', { text: small }), el('b', null, [el('span.e', { text: it.emoji }), ' ' + it.name])], 'big' + (cls ? ' ' + cls : ''));
@@ -120,6 +121,11 @@
   // The board tells us what a mix gave.
   UI.onMix = function (out) {
     if (out.isNew) bigToast(out.item.mash ? 'New mashup' : out.how === 'pun' || out.how === 'found' ? 'New discovery · wordplay!' : 'New discovery', out.item, out.item.mash ? 'mashup' : '');
+    // the first mashup ever: say once what it is (S.seen bit 1)
+    if (out.isNew && out.item.mash && !(S().seen & 1)) {
+      S().seen |= 1; G.commit();
+      setTimeout(() => UI.toast([el('span.ico', { text: '🧬' }), el('span', { text: 'No recipe for that pair, so you got a mashup! Mashups mix too. Things with a gold dot still have real recipes to find.' })], 'tip'), 1300);
+    }
     else if (out.recNew) UI.toast('📖 A new way to make ' + label(out.item));
     let wishWon = false;
     for (const ev of out.events) {
@@ -160,8 +166,7 @@
   }
   const buttons = (list) => el('div.buttons', null, list.filter(Boolean).map(([text, cls, fn, small]) => el('button.btn.' + cls, { type: 'button', onclick: () => { MA.sfx.click(); fn(); } }, [text, small ? el('small', { text: small }) : null])));
   function hero(it, unknown, tagText) {
-    const two = Array.from(it.emoji.replace(/️/g, '')).length > 1 && it.mash;
-    const big = el('div.big' + (two ? '.two' : ''), { text: it.emoji });
+    const big = el('div.big' + (it.two ? '.two' : ''), { text: it.emoji });
     big.style.setProperty('--c', MA.colorOf(it));
     if (unknown) { big.style.background = 'rgba(255,255,255,.08)'; big.style.filter = 'brightness(0) invert(.5)'; }
     const theme = it.mash ? { icon: '🧬', name: 'Mashup' } : Mix.themes[it.theme];
@@ -200,8 +205,8 @@
       const rec = G.recipesOf(key), use = G.usesOf(key);
       kids.push(el('div.label', { text: 'Ways you have made it · ' + rec.done.length + ' of ' + rec.total }));
       kids.push(rec.done.length ? el('div.recipes', null, rec.done.slice(0, 12).map(([a, b]) => row(a, b))) : el('p.muted', { text: it.depth === 0 ? 'One of the four things everything starts from.' : 'Not made by a recipe yet.' }));
-      kids.push(el('div.label', { text: 'Recipes it is part of · ' + use.done + ' of ' + use.total }));
-      kids.push(el('p.muted', { text: G.isHot(key) ? '✨ It can make something new with a thing you already have.' : use.done >= use.total ? 'You have found every recipe it is part of.' : 'Nothing new with what you have right now. Find more things first.' }));
+      if (use.total) kids.push(el('div.label', { text: 'Recipes it is part of · ' + use.done + ' of ' + use.total }));
+      kids.push(el('p.muted', { text: !use.total ? 'It is not part of any recipe, but it makes fine mashups. Try it with anything!' : G.isHot(key) ? '✨ It can make something new with a thing you already have.' : use.done >= use.total ? 'You have found every recipe it is part of.' : 'Nothing new with what you have right now. Find more things first.' }));
     }
     kids.push(buttons([['Add to board', '', () => { UI.close(); MA.Board.tapItem(key, null); }], ['Close', 'plain', UI.close]]));
     UI.open(sheet('small', 'About', kids));

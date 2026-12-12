@@ -11,7 +11,8 @@
   // ---------------------------------------------------------------- elements
   const els = D.els.split('\n').map((line, i) => {
     const p = line.split('|');
-    return { i, key: U.slug(p[1]), emoji: p[0], name: p[1], theme: +p[2], cls: p[3], adj: p[4] || '', padj: p[5] || '', alias: p[6] || '', depth: parseInt(D.depth[i], 36), mash: false, scale: 1 };
+    // emoji: the picture shown. A compound name may show two ("Catfish" 🐱🐟); one: the single emoji used inside mashups
+    return { i, key: U.slug(p[1]), emoji: p[7] || p[0], one: p[0], two: !!p[7], name: p[1], theme: +p[2], cls: p[3], adj: p[4] || '', padj: p[5] || '', alias: p[6] || '', depth: parseInt(D.depth[i], 36), mash: false, scale: 1 };
   });
   const N = els.length;
   const bySlug = new Map(els.map((e) => [e.key, e]));
@@ -49,7 +50,7 @@
     'target (shop|market|supermarket)', 'sharp (television|computer|phone|calculator|microwave|radio|camera)', 'singer sewing machine', 'gorilla (glass|glue|tape)', 'bubble wrap', 'yeti (cooler|cup|bottle|mug)', 'skull candy', 'pebble beach', 'space needle',
     'doctor (pepper|octopus)', 'moon knight', 'night wing', 'shovel knight', 'iron (man|giant|throne)', 'silver surfer', 'golden (eye|globe)', 'thunder cat', 'air (bus|tag)', 'dream work', 'soft bank', 'world (bank|cup)',
     'space (jam|ghost|mountain)', 'sea (world|monkey|shepherd)', 'water world', 'wizard world', 'skull island', 'christmas island', 'long (island|beach)', 'candy land', 'zombie land', 'adventure land', 'harvest moon', 'ant farm', 'farm hero', 'hay day',
-    'robot chicken', 'square.*pants', 'mini mouse', 'pluto dog', 'bubble witch', '^big bird$', '^baby shark$', 'hungry (hippo|caterpillar|shark|dragon)', 'doodle jump', 'coin base',
+    'robot chicken', 'robot unicorn', 'square.*pants', 'mini mouse', 'pluto dog', 'bubble witch', '^big bird$', '^baby shark$', 'hungry (hippo|caterpillar|shark|dragon)', 'doodle jump', 'coin base',
     '(guitar|band|dj|shield) hero', '^big hero',
     // not for a family game
     'human zoo', 'pot head', 'pot (farm|brownie|cookie|smoke)', 'electric chair', 'morning wood', 'sausage party', 'cream pie', 'nut bag', 'mail bride',
@@ -104,8 +105,8 @@
   };
   const emojiOf = (spec) => {
     const mods = ordered(spec);
-    if (mods.length) return bySlug.get(mods[0]).emoji + spec.head.emoji;
-    if (spec.baby) return '🍼' + spec.head.emoji;
+    if (mods.length) return bySlug.get(mods[0]).one + spec.head.one;
+    if (spec.baby) return '🍼' + spec.head.one;
     return spec.head.emoji;
   };
 
@@ -118,7 +119,7 @@
     let it = cache.get(key);
     if (it !== undefined) return it;
     const spec = parse(key), name = spec && keyOf(spec) === key ? safeName(spec) : null;
-    it = name ? { key, name, emoji: emojiOf(spec), scale: SCALE[spec.size], theme: -1, mash: true, head: spec.head, spec } : null;
+    it = name ? { key, name, emoji: emojiOf(spec), two: spec.mods.length > 0 || spec.baby || spec.head.two, scale: SCALE[spec.size], theme: -1, mash: true, head: spec.head, spec } : null;
     if (it && !named.has(name)) named.set(name, key);
     cache.set(key, it);
     return it;
