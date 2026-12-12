@@ -124,6 +124,10 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 @keyframes card { from { transform: translateY(6em) scale(.7); opacity: 0; } }
 .card:hover, .card.sel { transform: translateY(-1em); filter: brightness(1.1); }
 .card:active { transform: translateY(.3em); }
+.picked .card, .picked .btn { pointer-events: none; }
+.picked .card { transition: transform .15s cubic-bezier(.2, 1.7, .4, 1), opacity .12s, filter .12s; animation: none; }
+.picked .card:not(.chosen) { opacity: .4; transform: scale(.94); filter: saturate(.5); }
+.picked .card.chosen { transform: translateY(-1.6em) scale(1.09); filter: brightness(1.28); z-index: 2; }
 .card.passive { background: linear-gradient(180deg, #3fc48a, #1f8a6a); }
 .card.evo { background: linear-gradient(180deg, #ffd24a, #f08a1c); border-color: #6a3c04; box-shadow: 0 1em 0 #4a2804, inset 0 .5em 0 rgba(255, 255, 255, .5), 0 0 5em rgba(255, 225, 77, .75); }
 .card.other { background: linear-gradient(180deg, #a98cf0, #6a4fc8); }

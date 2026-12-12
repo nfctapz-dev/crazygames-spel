@@ -2,7 +2,7 @@
 // Also owns AX.fx, the visual effects the game rules ask for (hits, pops, explosions...).
 (function () {
   const AX = window.AX, Art = AX.Art, G = AX.G, D = AX.D, TAU = Math.PI * 2, clamp = AX.clamp, rand = AX.rand;
-  const R = (AX.Render = { W: 0, H: 0, cssW: 0, cssH: 0, zoom: 1, Z: 1, dpr: 1, q: 1, time: 0, quality: 2, shakeAmp: 0, tx: 0, ty: 0, small: false, menu: false, cam: { x: 0, y: 0 } });
+  const R = (AX.Render = { W: 0, H: 0, cssW: 0, cssH: 0, zoom: 1, Z: 1, dpr: 1, q: 1, area: 420000, time: 0, quality: 2, shakeAmp: 0, tx: 0, ty: 0, small: false, menu: false, cam: { x: 0, y: 0 } });
   let cv, c, stage = null, floorPat = null, floorKey = '', causPat = null, causKey = 0;
   const parts = [], nums = [], bolts = [], trail = [], queue = [];
   let hurtFlash = 0, whiteFlash = 0, goldFlash = 0, pickT = 0, ambientT = 0, celebrate = 0, hitSparks = 0;
@@ -19,7 +19,7 @@
     const coarse = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
     const small = coarse && Math.min(cssW, cssH) < 620;
     const dpr = Math.min(window.devicePixelRatio || 1, 2) * R.q;
-    const zoom = clamp(Math.sqrt((cssW * cssH) / (small ? 330000 : 600000)), 0.5, 3.4);
+    const zoom = clamp(Math.sqrt((cssW * cssH) / (small ? 330000 : R.area)), 0.5, 3.4);   // the same amount of sea on every screen, a closer look on phones
     Object.assign(R, { cssW, cssH, dpr, zoom, Z: zoom * dpr, W: Math.round(cssW * dpr), H: Math.round(cssH * dpr), small, coarse });
     if (cv.width !== R.W || cv.height !== R.H) { cv.width = R.W; cv.height = R.H; }
     G.view.w = cssW / zoom; G.view.h = cssH / zoom;
@@ -195,7 +195,7 @@
     for (const z of G.zones) {
       if (z.kind !== 'ink' || !inView(z.x, z.y, z.r + 20)) continue;
       const a = Math.min(1, z.t * 5) * Math.min(1, z.life * 2), sp = Art.weapon(z.w && z.w.evolved ? 'inkCloudBig' : 'inkCloud'), k = (z.r / 50) * (1 + 0.04 * Math.sin(R.time * 3 + z.seed));
-      c.globalAlpha = a * 0.6; drawRot(sp, z.x, z.y, z.seed + z.t * 0.25, k); c.globalAlpha = 1; world();
+      c.globalAlpha = a * (z.w && z.w.evolved ? 0.3 : 0.5); drawRot(sp, z.x, z.y, z.seed + z.t * 0.25, k); c.globalAlpha = 1; world();
     }
     // whirlpool around the player
     if (p) for (const w of p.weapons) {

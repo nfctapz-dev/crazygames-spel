@@ -9,7 +9,7 @@
   AX.sfx = AX.sfx || stub(); // replaced by audio.js
   AX.input = AX.input || { x: 0, y: 0, dash: false };
 
-  const G = (AX.G = { state: 'idle', view: { w: 1032, h: 580 }, cap: 300, enemies: [], shots: [], eshots: [], pickups: [], zones: [], teles: [] });
+  const G = (AX.G = { state: 'idle', view: { w: 864, h: 486 }, cap: 300, enemies: [], shots: [], eshots: [], pickups: [], zones: [], teles: [] });
   let uid = 1, p = null;
 
   // ---------------------------------------------------------------- start

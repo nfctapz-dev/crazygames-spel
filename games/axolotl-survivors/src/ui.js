@@ -144,9 +144,14 @@
     show(els.levelup, true);
     UI.lock = performance.now() + 380;
   }
+  // The chosen card pops for a blink before the game goes on, so the choice is seen.
+  let picking = false;
   UI.pickCard = function (i) {
-    if (G.state !== 'levelup' || performance.now() < UI.lock) return;
-    sfx('pick'); AX.Game.choose(i);
+    if (G.state !== 'levelup' || picking || performance.now() < UI.lock) return;
+    const card = els.levelup.querySelectorAll('.card')[i]; if (!card) return;
+    picking = true; sfx('pick');
+    els.levelup.classList.add('picked'); card.classList.add('chosen');
+    setTimeout(() => { picking = false; els.levelup.classList.remove('picked'); if (G.state === 'levelup') AX.Game.choose(i); }, 150);
   };
 
   // ---------------------------------------------------------------- treasure chest
@@ -352,7 +357,7 @@
     if (name === 'card') { UI.pickCard(+b.dataset.i); return; }
     if (name === 'chestskip') { if (chestDone) chestDone(); return; }
     if (name === 'chestok') { sfx('click'); clearTimers(); AX.Game.closeChest(); return; }
-    if (name === 'reroll') { if (AX.Game.reroll()) sfx('reroll'); return; }
+    if (name === 'reroll') { if (!picking && AX.Game.reroll()) sfx('reroll'); return; }
     sfx('click');
     if (name === 'pause') M.pause();
     else if (name === 'resume') M.resume();

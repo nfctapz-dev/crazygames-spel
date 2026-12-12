@@ -87,6 +87,7 @@ function run(opts) {
 if (require.main === module) {
   const [stage = 'reef', runs = '10', skill = 'avg', meta = '0', char = 'pinky', tune, maxTime = '780'] = process.argv.slice(2);
   if (tune) Object.assign(D.tune, JSON.parse(tune));
+  if (process.env.VIEW) { const [w, h] = process.env.VIEW.split('x').map(Number); G.view.w = w; G.view.h = h; }   // VIEW=469x704 plays on a phone-sized view
   const res = [];
   const t0 = Date.now();
   for (let i = 0; i < +runs; i++) res.push(run({ stage, skill, meta: +meta, char, seed: 1000 + i * 77, maxTime: +maxTime }));
