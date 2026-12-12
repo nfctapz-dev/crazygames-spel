@@ -42,7 +42,7 @@
     window.addEventListener('keydown', (e) => {
       const c = e.code;
       if (e.repeat) return;
-      A.unlock();
+      A.unlock(); UI.learnKey(e);
       if (MOVE[c]) keys.add(c);
       if (c === 'Space') { if (M.mode === 'run' && G.state === 'play' && !M.paused) AX.input.dash = true; else confirm(); }
       else if (c === 'Enter' || c === 'NumpadEnter') confirm();
@@ -82,7 +82,7 @@
   }
 
   // ---------------------------------------------------------------- flow
-  const moveHint = () => (UI.touch ? 'Drag anywhere to swim' : 'Swim with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys, or hold the mouse button');
+  const moveHint = () => (UI.touch ? 'Drag anywhere to swim' : 'Swim with ' + UI.cap('KeyW', 'KeyA', 'KeyS', 'KeyD') + ' or the arrow keys, or hold the mouse button');
   M.play = function () {
     const S = AX.S(), st = D.stage(S.stage);
     UI.openPanel(null); UI.showMenu(false); UI.hideResults(); UI.showPause(false);

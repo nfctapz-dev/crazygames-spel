@@ -1,0 +1,187 @@
+<!doctype html><html><head><meta charset="utf-8"><title>cover</title>
+<style>@font-face{font-family:'Lilita One';src:url(../fonts/lilita-one-latin-400-normal.woff2) format('woff2')}html,body{margin:0;background:#000}canvas{display:block}</style></head><body>
+<canvas id="cv"></canvas>
+<script src="../src/util.js"></script><script src="../src/data.js"></script><script src="../src/art.js"></script><script src="../src/art-enemies.js"></script><script src="../src/art-items.js"></script><script src="../src/art-world.js"></script>
+<script>
+// Cover art for the store page, drawn with the game's own art code. Not shipped with the game.
+// ?fmt=land (1920x1080) | port (800x1200) | square (800x800)   &logo=0 hides the title (video backdrops)
+(async function () {
+  const q = new URLSearchParams(location.search), fmt = q.get('fmt') || 'land';
+  const [W, H] = { land: [1920, 1080], port: [800, 1200], square: [800, 800] }[fmt];
+  const Art = AX.Art, D = AX.D, TAU = Math.PI * 2;
+  await document.fonts.load('40px "Lilita One"');
+  Art.setScale(7);
+  const cv = document.getElementById('cv'), c = cv.getContext('2d');
+  cv.width = W; cv.height = H; c.lineJoin = c.lineCap = 'round';
+  let seed = 12345;
+  const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
+  const rr = (a, b) => a + (b - a) * rnd();
+
+  // ---- layouts: positions in pixels of the format
+  const L = {
+    land: {
+      hero: [985, 715, 10.2, -0.06], logo: [960, 232, 222], floor: 0.865,
+      glow: [985, 640, 900],
+      near: [
+        ['shark', 1640, 335, 7.6, 1, 0.16], ['nipper', 262, 590, 8.2, 0, -0.08], ['nipper', 1712, 800, 7.2, 1, 0.1], ['crab', 470, 968, 5.6, 0, 0], ['crab', 1330, 1000, 5.0, 1, 0],
+        ['jelly', 150, 250, 5.2, 0, 0.1], ['puffer', 1440, 610, 4.6, 1, 0], ['nipper', 110, 905, 6.4, 0, -0.2], ['jelly', 1838, 560, 4.4, 1, -0.1], ['nipper', 360, 300, 4.6, 0, 0.25],
+        ['squid', 1560, 985, 4.4, 1, -0.1],
+      ],
+      far: 22, shells: [[772, 628]], bubbles: [[262, 590, 190], [1440, 610, 120], [470, 968, 170]], star: [664, 522, 6.2], zap: [1712, 800, 165],
+    },
+    port: {
+      hero: [410, 790, 6.6, -0.06], logo: [400, 190, 152], floor: 0.9,
+      glow: [410, 730, 640],
+      near: [
+        ['shark', 590, 462, 4.9, 1, 0.14], ['nipper', 96, 640, 5.0, 0, -0.06], ['nipper', 716, 820, 4.6, 1, 0.1], ['crab', 190, 1080, 4.0, 0, 0], ['crab', 640, 1100, 3.6, 1, 0],
+        ['jelly', 92, 420, 3.6, 0, 0.1], ['puffer', 690, 640, 3.1, 1, 0], ['nipper', 70, 900, 4.0, 0, -0.2], ['jelly', 740, 1000, 3.0, 1, -0.1], ['nipper', 250, 470, 2.9, 0, 0.25],
+        ['squid', 420, 1120, 3.0, 1, -0.1],
+      ],
+      far: 16, shells: [[212, 738], [628, 968]], bubbles: [[96, 640, 118], [690, 640, 84], [190, 1080, 124]], star: [246, 588, 4.0], zap: [716, 820, 106],
+    },
+    square: {
+      hero: [405, 560, 5.4, -0.06], logo: [400, 158, 146], floor: 0.89,
+      glow: [405, 520, 520],
+      near: [
+        ['shark', 676, 340, 3.5, 1, 0.14], ['nipper', 92, 470, 4.2, 0, -0.06], ['nipper', 716, 600, 3.8, 1, 0.1], ['crab', 180, 730, 3.3, 0, 0], ['crab', 610, 742, 3.0, 1, 0],
+        ['jelly', 70, 300, 2.9, 0, 0.1], ['puffer', 640, 470, 2.6, 1, 0], ['nipper', 60, 660, 3.3, 0, -0.2], ['jelly', 752, 430, 2.4, 1, -0.1],
+        ['squid', 400, 752, 2.5, 1, -0.1],
+      ],
+      far: 14, shells: [[236, 522]], bubbles: [[92, 470, 100], [640, 470, 70], [180, 730, 104]], star: [262, 392, 3.3], zap: [716, 600, 90],
+    },
+  }[fmt];
+  const [hx, hy, hs, hrot] = L.hero, U = hs / 10.2; // U: unit that follows the hero size
+
+  const put = (x, y, s, rot, flip, fn, a) => { c.save(); c.translate(x, y); c.rotate(rot || 0); c.scale(flip ? -s : s, s); if (a != null) c.globalAlpha = a; fn(); c.restore(); };
+  const enemy = (type, x, y, s, flip, rot, a, variant) => put(x, y, s, rot, flip, () => Art.drawEnemy(c, type, variant || 0, 0.18 + rnd() * 0.6), a);
+
+  // ---- water
+  let g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#46dcf0'); g.addColorStop(0.42, '#16a4d6'); g.addColorStop(1, '#0b56a0');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  c.globalCompositeOperation = 'lighter';
+  g = c.createRadialGradient(L.glow[0], L.glow[1], 0, L.glow[0], L.glow[1], L.glow[2]);
+  g.addColorStop(0, 'rgba(150,255,245,0.62)'); g.addColorStop(0.45, 'rgba(90,225,240,0.26)'); g.addColorStop(1, 'rgba(40,160,230,0)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // sun rays from above
+  for (let i = 0; i < 7; i++) {
+    const x = W * (0.02 + i * 0.165) + rr(-30, 30), w = W * rr(0.035, 0.075), a = rr(0.05, 0.11);
+    g = c.createLinearGradient(0, 0, 0, H * 0.95); g.addColorStop(0, 'rgba(255,255,220,' + a + ')'); g.addColorStop(1, 'rgba(255,255,220,0)');
+    c.fillStyle = g; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + w, 0); c.lineTo(x + w * 2.2 - W * 0.16, H); c.lineTo(x - W * 0.24, H); c.closePath(); c.fill();
+  }
+  // light net
+  c.save(); c.globalAlpha = 0.085; c.scale(4.4 * U + 1.2, 4.4 * U + 1.2); c.fillStyle = c.createPattern(Art.caustics().cv, 'repeat'); c.fillRect(0, 0, W, H); c.restore();
+  c.globalCompositeOperation = 'source-over';
+
+  // ---- far reef silhouettes and the sandy floor
+  const hill = (y0, amp, col, sd) => {
+    let s2 = sd; const r2 = () => { s2 = (Math.imul(s2, 1664525) + 1013904223) >>> 0; return s2 / 4294967296; };
+    c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
+    const n = 14, ph = r2() * 6;
+    for (let i = 0; i <= n; i++) { const x = (i / n) * W, y = y0 - amp * (0.5 + 0.5 * Math.sin(i * 1.3 + ph)) - amp * 0.5 * Math.sin(i * 2.9 + ph * 2); if (i === 0) c.lineTo(x, y); else c.quadraticCurveTo(x - W / n / 2, y - amp * 0.25 * Math.sin(i * 5 + ph), x, y); }
+    c.lineTo(W, H); c.closePath(); c.fill();
+  };
+  hill(H * (L.floor - 0.075), H * 0.05, 'rgba(8,84,150,0.5)', 7);
+  hill(H * (L.floor - 0.03), H * 0.04, 'rgba(7,70,134,0.62)', 21);
+  // far fish: small and washed out by the water
+  for (let i = 0; i < L.far; i++) {
+    const a = (i / L.far) * TAU + rr(-0.12, 0.12), rx = W * rr(0.3, 0.52), ry = H * rr(0.26, 0.47), x = hx + Math.cos(a) * rx, y = Math.min(H * (L.floor - 0.06), hy - H * 0.03 + Math.sin(a) * ry);
+    if (y < L.logo[1] + L.logo[2] * 1.25 && Math.abs(x - W / 2) < L.logo[2] * 2.6) continue;
+    const type = ['nipper', 'nipper', 'jelly', 'nipper', 'puffer', 'nipper', 'squid'][i % 7];
+    enemy(type, x, y, rr(2.1, 3.2) * U, x > hx, rr(-0.15, 0.15), 0.42);
+  }
+  // sand
+  const fy = H * L.floor;
+  c.save();
+  c.beginPath(); c.moveTo(0, H); c.lineTo(0, fy + H * 0.035);
+  c.bezierCurveTo(W * 0.2, fy - H * 0.035, W * 0.38, fy + H * 0.045, W * 0.56, fy + H * 0.012);
+  c.bezierCurveTo(W * 0.74, fy - H * 0.022, W * 0.88, fy + H * 0.03, W, fy - H * 0.012);
+  c.lineTo(W, H); c.closePath();
+  g = c.createLinearGradient(0, fy - H * 0.03, 0, H); g.addColorStop(0, '#bfe6c8'); g.addColorStop(0.25, '#8fd0c0'); g.addColorStop(1, '#3f9fb4');
+  c.fillStyle = g; c.fill(); c.lineWidth = 5 * U + 2; c.strokeStyle = 'rgba(230,255,240,0.55)'; c.stroke();
+  c.clip();
+  c.globalCompositeOperation = 'lighter'; c.globalAlpha = 0.16; c.scale(3.2 * U + 1, (3.2 * U + 1) * 0.45); c.fillStyle = c.createPattern(Art.caustics().cv, 'repeat'); c.fillRect(0, 0, W, H * 3);
+  c.restore();
+  // corals along the floor
+  const decorAt = (i, x, y, k) => { const sp = Art.decor('reef', i); c.drawImage(sp.cv, x - sp.hw * k, y - sp.hh * k - 20 * k, sp.w * k, sp.h * k); };
+  const corals = fmt === 'land' ? [[0, 80, 4.4], [5, 255, 3.6], [11, 720, 3.2], [8, 905, 3.8], [3, 1105, 3.4], [2, 1470, 4.0], [7, 1690, 3.6], [1, 1860, 4.6], [12, 1010, 2.6], [14, 620, 2.4]]
+    : fmt === 'port' ? [[0, 50, 3.0], [5, 330, 2.4], [8, 520, 2.6], [2, 745, 3.2], [11, 600, 2.0], [14, 265, 1.8]] : [[0, 44, 2.5], [5, 300, 2.0], [8, 505, 2.2], [2, 752, 2.7], [14, 250, 1.5]];
+  for (const [i, x, k] of corals) decorAt(i, x, H * (L.floor + 0.075) + rr(-8, 12) * U, k * (fmt === 'land' ? 1 : 1));
+
+  // ---- loose pearls, coins and bubbles drifting about
+  const pearl = (x, y, r, col) => { Art.softGlow(c, x, y, r * 2.6, col, 0.55); Art.sphere(c, x, y, r, col, 'rgba(10,40,90,0.9)', Math.max(1.6, r * 0.2)); };
+  const bubble = (x, y, r, tint) => put(x, y, 1, 0, false, () => Art.drawBubble(c, r, tint || '#7fdcff'));
+  for (let i = 0; i < (fmt === 'land' ? 26 : 16); i++) bubble(rr(0, W), rr(H * 0.1, H), rr(4, 15) * U + 2, '#bff4ff');
+  for (let i = 0; i < (fmt === 'land' ? 16 : 11); i++) { const a = rnd() * TAU, d = rr(0.2, 0.46) * Math.min(W, H) * 1.1; const x = hx + Math.cos(a) * d * (fmt === 'land' ? 1.5 : 1), y = hy + Math.sin(a) * d * 0.8; if (y > H * 0.33 && y < fy) pearl(x, y, rr(9, 14) * U, ['#4db8ff', '#4db8ff', '#5ce08a', '#ff6fd0'][i % 4]); }
+
+  // ---- the shoal closing in (drawn back to front)
+  const near = L.near.slice().sort((a, b) => a[3] - b[3]);
+  const drawNear = (e) => {
+    const [type, x, y, s, flip, rot] = e;
+    enemy(type, x, y, s, flip, rot, 1);
+  };
+  for (const e of near) if (e[0] === 'shark') drawNear(e);
+
+  // ---- weapon effects around the hero
+  // bubble shots toward three targets
+  const mouth = [hx + 150 * U, hy + 30 * U];
+  for (const [tx, ty, tr] of L.bubbles) {
+    const d0 = Math.hypot(tx - hx, ty - hy), ex = tx - ((tx - hx) / d0) * tr, ey = ty - ((ty - hy) / d0) * tr;   // where the bubbles land
+    const sx = hx + ((tx - hx) / d0) * 250 * U, sy = hy + ((ty - hy) / d0) * 170 * U, dx = ex - sx, dy = ey - sy, d = Math.hypot(dx, dy) || 1, n = Math.max(2, Math.round(d / (95 * U)));
+    for (let i = 0; i < n; i++) { const k = (i + 0.5) / n, wob = Math.sin(i * 2.1 + tx) * 13 * U; bubble(sx + dx * k - (dy / d) * wob, sy + dy * k + (dx / d) * wob, (20 + ((i * 7) % 3) * 6) * U, '#7fdcff'); }
+  }
+  for (const e of near) if (e[0] !== 'shark') drawNear(e);
+  // pops where bubbles land
+  const pop = (x, y, r) => {
+    c.save(); c.translate(x, y); c.globalCompositeOperation = 'lighter';
+    Art.softGlow(c, 0, 0, r * 1.5, '#ffffff', 0.8);
+    c.globalCompositeOperation = 'source-over'; c.strokeStyle = '#ffffff'; c.lineWidth = r * 0.16;
+    for (let i = 0; i < 9; i++) { const a = (i / 9) * TAU + 0.3; c.beginPath(); c.moveTo(Math.cos(a) * r * 0.55, Math.sin(a) * r * 0.55); c.lineTo(Math.cos(a) * r * (i % 2 ? 1.15 : 0.9), Math.sin(a) * r * (i % 2 ? 1.15 : 0.9)); c.stroke(); }
+    c.beginPath(); c.arc(0, 0, r * 0.42, 0, TAU); c.lineWidth = r * 0.14; c.stroke();
+    c.restore();
+  };
+  for (const [tx, ty, tr] of L.bubbles) { const dx = tx - hx, dy = ty - hy, d = Math.hypot(dx, dy); pop(tx - (dx / d) * tr, ty - (dy / d) * tr, 44 * U); }
+  // lightning to one more fish
+  {
+    const [tx, ty, tr] = L.zap, x0 = hx + 250 * U, y0 = hy - 20 * U, n = 7, pts = [[x0, y0]];
+    for (let i = 1; i < n; i++) { const k = i / n; pts.push([x0 + (tx - tr - x0) * k + rr(-34, 34) * U, y0 + (ty - y0) * k + rr(-34, 34) * U]); }
+    pts.push([tx - tr, ty - 10 * U]);
+    const path = () => { c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); };
+    c.save(); c.globalCompositeOperation = 'lighter'; c.lineJoin = 'miter';
+    path(); c.strokeStyle = 'rgba(90,220,255,0.35)'; c.lineWidth = 46 * U; c.stroke();
+    path(); c.strokeStyle = 'rgba(140,240,255,0.7)'; c.lineWidth = 20 * U; c.stroke();
+    c.globalCompositeOperation = 'source-over'; path(); c.strokeStyle = '#ffffff'; c.lineWidth = 8 * U; c.stroke();
+    c.restore();
+    pop(tx - tr, ty - 10 * U, 40 * U);
+  }
+  // a blazing starfish with a trail
+  {
+    const [sx, sy, ss] = L.star;
+    c.save(); c.globalCompositeOperation = 'lighter';
+    for (let i = 1; i <= 9; i++) { const k = i / 9, x = hx + (sx - hx) * (1 - k * 0.55) - Math.sin(k * 2.4) * 60 * U, y = hy - 60 * U + (sy - hy + 60 * U) * (1 - k * 0.55) + Math.sin(k * 3) * 30 * U; Art.softGlow(c, x, y, (64 - i * 5) * U, '#ffe14d', 0.3 * (1 - k)); }
+    c.restore();
+    put(sx, sy, ss * U * (fmt === 'land' ? 1 : 1.55), 0.5, false, () => Art.drawStarfish(c, 12, '#fff27a', '#a85a00', true));
+  }
+  // shells circling
+  L.shells.forEach(([x, y], i) => put(x, y, hs * 0.42, i ? 2.5 : -0.5, false, () => Art.drawScallop(c, 10)));
+
+  // ---- the hero
+  c.save(); c.globalCompositeOperation = 'lighter'; Art.softGlow(c, hx + 20 * U, hy - 20 * U, 420 * U, '#fff5d0', 0.42); c.restore();
+  put(hx + 16 * U, hy + 250 * U, hs, 0, false, () => { c.globalAlpha = 0.22; c.fillStyle = '#062a66'; c.beginPath(); c.ellipse(0, 0, 30, 7, 0, 0, TAU); c.fill(); });
+  put(hx, hy, hs, hrot, false, () => Art.drawAxo(c, D.chars[0].pal, { t: 0.12, mood: 'normal' }));
+  // sparkle in the water near the hero
+  const twinkle = (x, y, r) => { c.save(); c.translate(x, y); c.fillStyle = '#fff'; c.beginPath(); for (let i = 0; i < 8; i++) { const a = (i / 8) * TAU, rad = i % 2 ? r * 0.28 : r; c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad); } c.closePath(); c.fill(); c.restore(); };
+  for (let i = 0; i < 12; i++) { const a = rnd() * TAU, d = rr(280, 460) * U; twinkle(hx + Math.cos(a) * d * 1.2, hy + Math.sin(a) * d * 0.75, rr(8, 18) * U); }
+
+  // ---- vignette and title
+  g = c.createRadialGradient(W / 2, H * 0.52, Math.min(W, H) * 0.42, W / 2, H * 0.52, Math.hypot(W, H) * 0.62);
+  g.addColorStop(0, 'rgba(4,30,90,0)'); g.addColorStop(1, 'rgba(4,26,84,0.62)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  if (q.get('logo') !== '0') {
+    const [lx, ly, ls] = L.logo;
+    c.save(); c.globalCompositeOperation = 'lighter'; Art.softGlow(c, lx, ly + ls * 0.12, ls * 3.1, '#ffffff', 0.2); c.restore();
+    Art.drawLogo(c, lx, ly, ls);
+  }
+  document.body.setAttribute('data-done', '1');
+})().catch((e) => { document.title = 'ERR ' + e.message; console.error(e); });
+</script></body></html>

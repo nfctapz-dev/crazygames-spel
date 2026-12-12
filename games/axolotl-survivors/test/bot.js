@@ -56,5 +56,7 @@
       S.plays = Math.max(1, S.plays); T.did = false; AX.Main.play();
     }, 30);
   }
-  AX.on('start', () => { if (q.get('ff') && !T.did) { T.did = true; setTimeout(() => { AX.Main.started = true; T.ff(+q.get('ff')); }, 50); } });
+  // one fast-forward per page load, on the run that is still current when the timer fires
+  let ffTimer = 0;
+  AX.on('start', () => { if (q.get('ff') && !T.did) { clearTimeout(ffTimer); ffTimer = setTimeout(() => { T.did = true; AX.Main.started = true; T.ff(+q.get('ff')); }, 50); } });
 })();

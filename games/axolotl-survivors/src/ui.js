@@ -10,6 +10,12 @@
   const later = (ms, fn) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
   const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
   const sfx = (n) => AX.sfx[n] && AX.sfx[n]();
+  // Key caps follow the player's keyboard: the keys are read by position, so on AZERTY the hint says ZQSD.
+  const CAPS = { KeyW: 'W', KeyA: 'A', KeyS: 'S', KeyD: 'D', KeyP: 'P', KeyR: 'R' };
+  try { if (navigator.keyboard && navigator.keyboard.getLayoutMap) navigator.keyboard.getLayoutMap().then((m) => { for (const k in CAPS) { const v = m.get(k); if (v && v.length === 1) CAPS[k] = v.toUpperCase(); } }).catch(() => {}); } catch (e) { /* not available here */ }
+  UI.learnKey = (e) => { if (CAPS[e.code] && e.key && e.key.length === 1 && /[a-z]/i.test(e.key)) CAPS[e.code] = e.key.toUpperCase(); };
+  const cap = (...codes) => codes.map((k) => '<kbd>' + CAPS[k] + '</kbd>').join('');
+  UI.cap = cap;
   const OVER = ['levelup', 'chest', 'pause', 'result', 'panel'];
   const show = (el, on) => { el.classList.toggle('hidden', !on); if (root && els.panel) root.classList.toggle('busy', OVER.some((k) => !els[k].classList.contains('hidden'))); };
 
@@ -307,7 +313,7 @@
   }
   function settingsPage() {
     const S = AX.S();
-    const keys = UI.touch ? 'Drag anywhere on the screen to swim.<br>Tap the dash button to dash through enemies.' : '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrow keys to swim, or hold the mouse button.<br><kbd>Space</kbd> or right click to dash. <kbd>P</kbd> to pause. <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to pick upgrades.';
+    const keys = UI.touch ? 'Drag anywhere on the screen to swim.<br>Tap the dash button to dash through enemies.' : cap('KeyW', 'KeyA', 'KeyS', 'KeyD') + ' or arrow keys to swim, or hold the mouse button.<br><kbd>Space</kbd> or right click to dash. ' + cap('KeyP') + ' to pause. <kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> to pick upgrades.';
     return '<div class="panel narrow"><button class="x hit" data-act="close" aria-label="Close"></button><h2>Settings</h2><div class="toggles">' + toggleBtn('sfx', S.settings.sfx, 'sound') + toggleBtn('music', S.settings.music, 'music') + '</div>' +
       '<div class="help">Your weapons fire on their own. Collect pearls to level up, pick upgrades and survive for 10 minutes to meet the boss.<br><br>' + keys + '</div>' +
       '<div class="row"><button class="btn red small hit" data-act="reset">Reset progress</button></div><div class="ver">Axolotl Survivors 1.0</div></div>';
