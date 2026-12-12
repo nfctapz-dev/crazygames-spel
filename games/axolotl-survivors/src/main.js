@@ -2,7 +2,7 @@
 (function () {
   const AX = window.AX, D = AX.D, G = AX.G, R = AX.Render, UI = AX.UI, Save = AX.save, CG = window.CG, A = AX.Audio, clamp = AX.clamp;
   const M = (AX.Main = { mode: 'boot', paused: false, started: false });
-  let lastRes = null, canvas, last = 0, waitT = 0, hidden = false, confirmAt = 0, firstRun = false, moved = 0, dashUsed = false, dashHint = 0, pearlTip = false, perfT = 0, perfN = 0, perfBad = 0;
+  let lastRes = null, canvas, last = 0, waitT = 0, hidden = false, confirmAt = 0, firstRun = false, moved = 0, dashUsed = false, dashHint = 0, pearlTip = false, clickTip = false, perfT = 0, perfN = 0, perfBad = 0;
   const keys = new Set(), mouse = { down: false, x: 0, y: 0 }, joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, pad = { a: false, start: false };
   const MOVE = { KeyW: [0, -1], ArrowUp: [0, -1], KeyS: [0, 1], ArrowDown: [0, 1], KeyA: [-1, 0], ArrowLeft: [-1, 0], KeyD: [1, 0], ArrowRight: [1, 0] };
 
@@ -41,6 +41,8 @@
   function bind() {
     window.addEventListener('keydown', (e) => {
       const c = e.code;
+      // the game sits in a frame on someone else's page: its keys must never scroll that page
+      if ((MOVE[c] || c === 'Space') && !e.ctrlKey && !e.metaKey && !e.altKey) e.preventDefault();
       if (e.repeat) return;
       A.unlock(); UI.learnKey(e);
       if (MOVE[c]) keys.add(c);
@@ -77,11 +79,17 @@
     const up = (e) => { if (e.pointerId === joy.id) endJoy(); if (e.pointerType !== 'touch' && e.button === 0) mouse.down = false; };
     canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
     document.addEventListener('contextmenu', (e) => e.preventDefault());
+    // A press inside the game gives its frame the keyboard. The canvas cancels the press's default action
+    // (no text selection, no drag), which would otherwise also cancel the focus change.
+    document.addEventListener('pointerdown', () => { try { if (!document.hasFocus()) window.focus(); } catch (err) { /* not allowed here */ } }, true);
+    document.addEventListener('wheel', (e) => { if (!(e.target.closest && e.target.closest('.scroll'))) e.preventDefault(); }, { passive: false });
     document.addEventListener('pointerdown', (e) => { A.unlock(); const d = e.target.closest && e.target.closest('[data-dash]'); if (d && M.mode === 'run' && G.state === 'play') { AX.input.dash = true; e.preventDefault(); } }, true);
     document.addEventListener('dragstart', (e) => e.preventDefault());
   }
 
   // ---------------------------------------------------------------- flow
+  // On a desktop the keys only reach the game once its frame has focus: until then the tip asks for a click.
+  const needsClick = () => !UI.touch && !document.hasFocus();
   const moveHint = () => (UI.touch ? 'Drag anywhere to swim' : 'Swim with ' + UI.cap('KeyW', 'KeyA', 'KeyS', 'KeyD') + ' or the arrow keys, or hold the mouse button');
   M.play = function () {
     const S = AX.S(), st = D.stage(S.stage);
@@ -91,13 +99,15 @@
     R.warm();
     M.mode = 'run'; M.paused = false; M.started = false; waitT = 0; firstRun = S.plays === 0; moved = 0; dashUsed = !firstRun; dashHint = 0; pearlTip = false;
     AX.input.x = AX.input.y = 0; AX.input.dash = false; keys.clear(); mouse.down = false;
-    UI.showHud(true); UI.hint(moveHint());
+    clickTip = needsClick();
+    UI.showHud(true); UI.hint(clickTip ? 'Click to play' : moveHint());
     A.music(st.id);
     last = performance.now();
   };
   function begin() {
     M.started = true; CG.gameplayStart();
-    if (!firstRun) UI.hint(null);
+    if (!firstRun) UI.hint(null); else if (clickTip) UI.hint(moveHint());
+    clickTip = false;
   }
   // auto: the window lost focus. The platform tracks focus itself, so only a pause the player
   // asked for is reported as a gameplay stop.
@@ -176,7 +186,12 @@
     if (hidden) return;
     if (M.mode === 'run') {
       readInput();
-      if (!M.started) { waitT += dt; if (Math.hypot(AX.input.x, AX.input.y) > 0.2 || AX.input.dash || waitT > 4) begin(); AX.input.dash = false; }
+      if (!M.started) {
+        if (clickTip && !needsClick()) { clickTip = false; UI.hint(moveHint()); }
+        if (!clickTip) waitT += dt;   // the run does not start on its own while the keys cannot reach it
+        if (Math.hypot(AX.input.x, AX.input.y) > 0.2 || AX.input.dash || waitT > 4) begin();
+        AX.input.dash = false;
+      }
       if (M.started && !M.paused) {
         let sdt = dt; if (R.slowT > 0) { R.slowT -= dt; sdt *= 0.3; }
         const n = Math.max(1, Math.ceil(sdt / 0.034));
