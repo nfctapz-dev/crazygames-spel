@@ -459,10 +459,10 @@
       // soft separation so the swarm spreads out instead of stacking
       if (!e.boss) {
         const er = e.r;
-        grid.query(e.x, e.y, er + 18, (o) => {
+        grid.query(e.x, e.y, (er + 22) * D.tune.sepR, (o) => {
           if (o === e || o.dead || o.boss) return;
-          const ox = e.x - o.x, oy = e.y - o.y, min = (er + o.r) * 0.82, d2 = ox * ox + oy * oy;
-          if (d2 < min * min && d2 > 0.01) { const od = Math.sqrt(d2), push = (min - od) / min * 70 * dt; e.x += (ox / od) * push; e.y += (oy / od) * push; }
+          const ox = e.x - o.x, oy = e.y - o.y, min = (er + o.r) * D.tune.sepR, d2 = ox * ox + oy * oy;
+          if (d2 < min * min && d2 > 0.01) { const od = Math.sqrt(d2), push = (min - od) / min * D.tune.sep * dt; e.x += (ox / od) * push; e.y += (oy / od) * push; }
         });
       }
       // touch damage

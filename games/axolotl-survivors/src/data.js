@@ -6,8 +6,8 @@
 
   D.player = { maxHp: 100, speed: 150, pickup: 60, r: 13, dashCd: 3.2, dashTime: 0.22, dashSpeed: 560 };
   // Tuning knobs for the difficulty curve (minutes based). Balanced with test/sim.js.
-  D.tune = { hpA: 0, hpB: 0.22, hpC: 0.04, spawn: 1, spawnA: 0.0, dmg0: 0.55, dmgA: 0.16, xpA: 8, xpB: 0.55, eliteHp: 16, heartLow: 0.02, ramp0: 0.1, rampT: 200,
-    dens0: 1.5, dens1: 1.3, densT: 180, pre: 8, soft0: 0.45, softT: 160, cap0: 40, capA: 0.5, min0: 6, minA: 0.1, minMax: 60 };
+  D.tune = { hpA: 0, hpB: 0.22, hpC: 0.034, spawn: 1, spawnA: 0.0, dmg0: 0.55, dmgA: 0.16, xpA: 8, xpB: 0.55, eliteHp: 16, heartLow: 0.02, ramp0: 0.1, rampT: 200,
+    dens0: 1.5, dens1: 1.3, densT: 180, pre: 8, soft0: 0.45, softT: 160, cap0: 40, capA: 0.5, min0: 6, minA: 0.1, minMax: 60, sep: 260, sepR: 1.2 };
   D.xpNeed = (L) => Math.floor(5 + D.tune.xpA * (L - 1) + D.tune.xpB * (L - 1) * (L - 1));
   D.maxWeapons = 6; D.maxPassives = 6; D.weaponMax = 5;
 
