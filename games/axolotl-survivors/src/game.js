@@ -20,7 +20,7 @@
       state: 'play', stage, charId: ch.id, t: 0, clock: 0, kills: 0, coins: 0, chests: 0, elites: 0, evos: [], bossesKilled: [], cleared: false, endless: false,
       enemies: [], shots: [], eshots: [], pickups: [], zones: [], teles: [], boss: null, bossFight: false, bossWarn: 0, victoryT: 0, deathT: 0, pending: 0, choices: null,
       grid: new AX.Grid(64), maxR: 20, waveT: stage.waves.map(() => 0), evIdx: 0, events: stage.events.slice().sort((a, b) => a.t - b.t), cam: { x: 0, y: 0 },
-      base: AX.save.baseStats(ch.id), dmgTaken: 0, dmgBy: {}, lastHit: '', loop: 0, hearts: 0,
+      base: AX.save.baseStats(ch.id), dmgTaken: 0, dmgBy: {}, lastHit: '', loop: 0, hearts: 0, fillT: 0,
     });
     p = G.p = { x: 0, y: 0, r: D.player.r, hp: 1, maxHp: 0, face: 1, aimX: 1, aimY: 0, iframes: 0, dashT: 0, dashCd: 0, dashX: 1, dashY: 0, level: 1, xp: 0, xpNext: D.xpNeed(1),
       weapons: [], passives: [], stats: null, hurtT: 0, moving: false, animT: 0, rerolls: 0, revives: 0, speed: 0, pickup: 0, healAcc: 0 };
@@ -28,6 +28,8 @@
     p.rerolls = G.base.rerolls; p.revives = G.base.revives;
     addWeapon(ch.weapon);
     p.hp = p.maxHp;
+    // a few fish are already in sight, so there is something to shoot at from the first second
+    for (let i = 0; i < D.tune.pre; i++) { const a = (i / D.tune.pre) * TAU + R.range(-0.3, 0.3), d = R.range(0.62, 0.86); spawn(stage.waves[0][2], Math.cos(a) * d * G.view.w / 2, Math.sin(a) * d * G.view.h / 2); }
     AX.emit('start');
   }
 
@@ -51,8 +53,12 @@
 
   // ---------------------------------------------------------------- difficulty over time
   const hpTime = (t) => { const m = t / 60; return 1 + m * D.tune.hpA + m * m * D.tune.hpB + m * m * m * D.tune.hpC; };
-  const dmgTime = (t) => D.tune.dmg0 + (t / 60) * D.tune.dmgA;
+  // Contact damage grows with time. The opening is extra soft so a first-time player has room to learn.
+  const dmgTime = (t) => (D.tune.dmg0 + (t / 60) * D.tune.dmgA) * clamp(D.tune.soft0 + t / D.tune.softT, 0, 1);
   const spawnMul = (t) => D.tune.spawn * (1 + (t / 60) * D.tune.spawnA);
+  // Crowd size: dens(t) times as many regular enemies, each with that much less HP and XP, so the
+  // flow of HP and XP into a run stays where the balance tests put it.
+  const dens = (t) => D.tune.dens1 + (D.tune.dens0 - D.tune.dens1) * clamp(1 - t / D.tune.densT, 0, 1);
   // Later stages start close to stage 1 and reach their full toughness after a few minutes.
   const stageRamp = (t) => clamp(D.tune.ramp0 + t / D.tune.rampT, 0, 1);
   const stageHp = (t) => 1 + (G.stage.hpMul - 1) * stageRamp(t);
@@ -72,6 +78,7 @@
       xp: def.xp * nm.xp, flash: 0, slowT: 0, slowAmt: 0, stunT: 0, t: R.f() * 10, face: 1, elite: false, mini: false, boss: null, bs: null, dead: false, hc: new Float32Array(8),
       ph: 0, tm: R.range(0.5, 2), dx: 0, dy: 0, scale: 1, life: 0, variant: st.variant, bonusXp: 0 };
     let hp = def.hp * nm.hp * stageHp(G.t) * hpTime(G.t) * lm;
+    if (!kind) { const dn = dens(G.endless ? D.stageLength - 1 : G.t); hp /= dn; e.xp /= dn; }
     if (kind === 'elite') { e.elite = true; e.scale = 1.85; e.r = def.r * 1.7; hp *= D.tune.eliteHp; e.dmg *= 1.4; e.xp = def.xp * nm.xp * 12; e.spd *= 0.9; }
     if (kind === 'mini') { e.mini = true; e.elite = true; e.scale = 1.25; hp *= 1.6; }
     e.hp = e.maxHp = hp;
@@ -91,12 +98,13 @@
   }
   function runEvent(ev) {
     const hw = G.view.w / 2, hh = G.view.h / 2, rad = Math.hypot(hw, hh) + 40;
+    const count = ev.count ? Math.round(ev.count * dens(G.endless ? D.stageLength - 1 : G.t)) : 0;
     if (ev.type === 'ring') {
       const off = R.f() * TAU;
-      for (let i = 0; i < ev.count; i++) { const a = off + (i / ev.count) * TAU; spawn(ev.enemy, p.x + Math.cos(a) * rad, p.y + Math.sin(a) * rad); }
+      for (let i = 0; i < count; i++) { const a = off + (i / count) * TAU; spawn(ev.enemy, p.x + Math.cos(a) * rad, p.y + Math.sin(a) * rad); }
     } else if (ev.type === 'swarm') {
       for (let r = 0; r < ev.rows; r++) {
-        const horiz = R.chance(0.7), dir = R.chance(0.5) ? 1 : -1, n = Math.ceil(ev.count / ev.rows);
+        const horiz = R.chance(0.7), dir = R.chance(0.5) ? 1 : -1, n = Math.ceil(count / ev.rows);
         for (let i = 0; i < n; i++) {
           let x, y, vx, vy;
           if (horiz) { x = p.x - dir * (hw + 60 + i * 26 + r * 120); y = p.y + R.range(-hh * 0.75, hh * 0.75); vx = dir; vy = R.range(-0.08, 0.08); }
@@ -107,7 +115,7 @@
       AX.emit('banner', { text: 'Eel swarm!', kind: 'warn' });
     } else if (ev.type === 'wall') {
       const a0 = R.f() * TAU, span = Math.PI * 0.9;
-      for (let i = 0; i < ev.count; i++) { const a = a0 + (i / (ev.count - 1) - 0.5) * span; spawn(ev.enemy, p.x + Math.cos(a) * rad * 0.82, p.y + Math.sin(a) * rad * 0.82); }
+      for (let i = 0; i < count; i++) { const a = a0 + (i / (count - 1) - 0.5) * span; spawn(ev.enemy, p.x + Math.cos(a) * rad * 0.82, p.y + Math.sin(a) * rad * 0.82); }
     } else if (ev.type === 'elite') {
       const [x, y] = edgePoint(50); spawn(ev.enemy, x, y, 'elite');
     } else if (ev.type === 'mini') {
@@ -124,6 +132,8 @@
     let t = G.t;
     if (G.endless) t = len - 150 + ((G.t - G.loopStart) % 150);
     const rate = G.endless ? 0.8 : 1;
+    // The crowd may only grow so fast: a player who falls behind is chased by a big shoal, not buried.
+    const capNow = Math.min(G.cap, D.tune.cap0 + D.tune.capA * t), active = [];
     if (!G.bossFight || G.endless) {
       for (let i = 0; i < st.waves.length; i++) {
         const w = st.waves[i];
@@ -131,10 +141,14 @@
         G.waveT[i] -= dt;
         while (G.waveT[i] <= 0) {
           G.waveT[i] += w[3] * rate;
-          const cnt = w[4] * spawnMul(t), whole = Math.floor(cnt) + (R.f() < cnt % 1 ? 1 : 0);
-          for (let k = 0; k < whole; k++) { if (G.enemies.length >= G.cap) break; const [x, y] = edgePoint(R.range(30, 110)); spawn(w[2], x, y); }
+          const cnt = w[4] * spawnMul(t) * dens(t), whole = Math.floor(cnt) + (R.f() < cnt % 1 ? 1 : 0);
+          for (let k = 0; k < whole; k++) { if (G.enemies.length >= capNow) break; const [x, y] = edgePoint(R.range(30, 110)); spawn(w[2], x, y); }
         }
+        active.push(w[2]);
       }
+      // never an empty sea: a player who clears the screen gets a few more fish straight away
+      G.fillT -= dt;
+      if (active.length && G.fillT <= 0 && G.enemies.length < Math.min(D.tune.minMax, D.tune.min0 + t * D.tune.minA)) { G.fillT = 0.14; const [x, y] = edgePoint(R.range(30, 90)); spawn(active[R.int(active.length)], x, y); }
     } else if (G.boss && G.enemies.length < 40) {
       // keep a trickle of small enemies during a boss fight so weapons keep feeding pearls
       G.waveT[0] -= dt;
@@ -357,7 +371,7 @@
       if (B.sub >= m.n) end();
     } else if (B.mode === 'summon') {
       if (B.ph === 0) { B.timer = 0.7; B.ph = 1; e.flash = 0.7; }
-      else { B.timer -= dt; if (B.timer <= 0) { for (let i = 0; i < m.n; i++) { const a = (i / m.n) * TAU; spawn(m.enemy, e.x + Math.cos(a) * (e.r + 50), e.y + Math.sin(a) * (e.r + 50)); } AX.sfx.summon(); end(); } }
+      else { B.timer -= dt; if (B.timer <= 0) { for (let i = 0; i < m.n; i++) { const a = (i / m.n) * TAU; spawn(m.enemy, e.x + Math.cos(a) * (e.r + 50), e.y + Math.sin(a) * (e.r + 50), 'add'); } AX.sfx.summon(); end(); } }
     } else if (B.mode === 'slam') {
       B.acc -= dt * enr;
       if (B.acc <= 0 && B.sub < m.n) {
