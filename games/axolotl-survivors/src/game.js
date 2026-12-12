@@ -50,7 +50,7 @@
   }
 
   // ---------------------------------------------------------------- difficulty over time
-  const hpTime = (t) => { const m = t / 60; return 1 + m * D.tune.hpA + m * m * D.tune.hpB; };
+  const hpTime = (t) => { const m = t / 60; return 1 + m * D.tune.hpA + m * m * D.tune.hpB + m * m * m * D.tune.hpC; };
   const dmgTime = (t) => D.tune.dmg0 + (t / 60) * D.tune.dmgA;
   const spawnMul = (t) => D.tune.spawn * (1 + (t / 60) * D.tune.spawnA);
   // Later stages start close to stage 1 and reach their full toughness after a few minutes.
@@ -210,7 +210,7 @@
     }
     if (e.def.spikes) {
       const n = e.elite ? 14 : e.def.spikes, off = R.f() * TAU;
-      for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU; G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, r: 5, dmg: e.dmg * 0.7, life: 1.5, kind: 0, a, by: 'spikes' }); }
+      for (let i = 0; i < n; i++) { const a = off + (i / n) * TAU; G.eshots.push({ x: e.x, y: e.y, vx: Math.cos(a) * 125, vy: Math.sin(a) * 125, r: 5, dmg: e.dmg * 0.55, life: 1.5, kind: 0, a, by: 'spikes' }); }
     }
   }
 
@@ -264,14 +264,15 @@
     const out = [], haveW = p.weapons.length, haveP = p.passives.length;
     for (const w of p.weapons) {
       if (w.evolved) continue;
-      if (w.level < D.weaponMax) out.push({ kind: 'weapon', id: w.id, level: w.level + 1, text: w.def.ups[w.level - 1].t, name: w.def.name, weight: 1.6 });
+      if (w.level < D.weaponMax) out.push({ kind: 'weapon', id: w.id, level: w.level + 1, text: w.def.ups[w.level - 1].t, name: w.def.name, weight: p.passives.some((x) => x.id === w.def.evo.needs) ? 2.4 : 1.6 });
       else if (p.passives.some((x) => x.id === w.def.evo.needs)) out.push({ kind: 'evo', id: w.id, evo: w.def.evo.id, name: w.def.evo.name, text: w.def.evo.desc, weight: 99 });
     }
     if (haveW < D.maxWeapons) for (const d of D.weapons) if (!p.weapons.some((w) => w.id === d.id)) out.push({ kind: 'weapon', id: d.id, level: 1, isNew: true, text: d.desc, name: d.name, weight: 1, needs: d.evo.needs });
     for (const ps of p.passives) { const d = D.passive(ps.id); if (ps.level < d.max) out.push({ kind: 'passive', id: d.id, level: ps.level + 1, text: d.t, name: d.name, weight: 1.3 }); }
     if (haveP < D.maxPassives) for (const d of D.passives) if (!p.passives.some((x) => x.id === d.id)) {
       const helps = p.weapons.find((w) => !w.evolved && w.def.evo.needs === d.id);
-      out.push({ kind: 'passive', id: d.id, level: 1, isNew: true, text: d.t, name: d.name, weight: helps ? 1.5 : 0.9, evolves: helps ? helps.def.name : null });
+      // the item a strong weapon is waiting for shows up much more often
+      out.push({ kind: 'passive', id: d.id, level: 1, isNew: true, text: d.t, name: d.name, weight: !helps ? 0.9 : helps.level >= D.weaponMax ? 7 : helps.level >= 3 ? 2.6 : 1.5, evolves: helps ? helps.def.name : null });
     }
     return out;
   }
@@ -424,7 +425,8 @@
         else if (ai === 'line') { e.x += e.dx * sp * dt; e.y += e.dy * sp * dt; e.face = e.dx >= 0 ? 1 : -1; e.life -= dt; if (e.life <= 0) { e.dead = true; continue; } }
         else if (ai === 'dash') {
           e.tm -= dt;
-          if (e.ph === 0) { e.x += dx * sp * 0.35 * dt; e.y += dy * sp * 0.35 * dt; e.face = dx >= 0 ? 1 : -1; if (e.tm <= 0) { e.ph = 1; e.tm = 0.5; e.dx = dx; e.dy = dy; } }
+          if (e.ph === 0) { e.x += dx * sp * 0.35 * dt; e.y += dy * sp * 0.35 * dt; e.face = dx >= 0 ? 1 : -1; if (e.tm <= 0) { if (d < 330) { e.ph = 2; e.tm = 0.4; e.tell = 0.4; } else e.tm = 0.3; } }
+          else if (e.ph === 2) { e.tell = e.tm; e.face = dx >= 0 ? 1 : -1; if (e.tm <= 0) { e.ph = 1; e.tm = 0.5; e.dx = dx; e.dy = dy; e.tell = 0; } }
           else if (e.ph === 1) { const k = sp > 0 ? 270 * (sp / e.spd) : 0; e.x += e.dx * k * dt; e.y += e.dy * k * dt; if (e.tm <= 0) { e.ph = 0; e.tm = R.range(1.1, 1.7); } }
         } else if (ai === 'shoot') {
           const want = 215, mv = d > want + 30 ? 1 : d < want - 60 ? -0.7 : 0;

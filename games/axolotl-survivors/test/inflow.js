@@ -3,7 +3,7 @@
 const path = require('path');
 for (const f of ['util', 'data']) require(path.join(__dirname, '..', 'src', f + '.js'));
 const D = globalThis.AX.D;
-const hpTime = (t) => { const m = t / 60; return 1 + m * D.tune.hpA + m * m * D.tune.hpB; };
+const hpTime = (t) => { const m = t / 60; return 1 + m * D.tune.hpA + m * m * D.tune.hpB + m * m * m * D.tune.hpC; };
 const stageMul = (st, t) => 1 + (st.hpMul - 1) * Math.min(1, Math.max(0, D.tune.ramp0 + t / D.tune.rampT));
 for (const st of D.stages) {
   const out = [];

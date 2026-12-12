@@ -256,7 +256,8 @@
     const bob = e.boss ? Math.sin(e.t * 3) * 2 : Math.sin(e.t * 5 + e.id) * 1.2, w = sp.w * k, h = sp.h * k, x = e.x - w / 2, y = e.y - h / 2 + bob;
     if (e.elite && !e.boss) { const g = glowSp(e.mini ? '#ff5a6e' : '#ffd24a'), gk = (e.r / 32) * (2.3 + 0.3 * Math.sin(R.time * 5)); c.globalAlpha = 0.6; put(g, e.x, e.y, gk); c.globalAlpha = 1; }
     c.drawImage(sp.cv, x, y, w, h);
-    if (e.flash > 0) {
+    if (e.tell > 0) { c.globalAlpha = 0.25 + 0.5 * Math.abs(Math.sin(R.time * 26)); c.drawImage(Art.tinted(sp, '#fff').cv, x, y, w, h); c.globalAlpha = 1; }
+    else if (e.flash > 0) {
       const a = e.boss && e.flash > 0.12 ? 0.55 * Math.abs(Math.sin(R.time * 18)) : Math.min(0.85, e.flash * 10);
       if (a > 0.03) { c.globalAlpha = a; c.drawImage(Art.tinted(sp, '#fff').cv, x, y, w, h); c.globalAlpha = 1; }
     }
