@@ -30,7 +30,7 @@
     MA.Audio.init(); MA.FX.init(); MA.Board.init(); MA.Panel.init(); MA.UI.init();
     MA.Board.restore();
     try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* no font API */ }
-    MA.Board.remeasure();
+    MA.Board.remeasure(); MA.Panel.head();
     CG.loadingStop();
     const splash = document.getElementById('boot');
     splash.classList.add('out'); setTimeout(() => splash.remove(), 450);
@@ -39,6 +39,13 @@
     CG.onLateReady(() => { if (G.adopt()) { MA.Board.restore(); MA.UI.refresh(); MA.UI.coachStart(); } MA.Audio.apply(); });
     window.addEventListener('pointerdown', firstTouch, true);
     window.addEventListener('keydown', firstTouch, true);
+    // For a browser's sound rules a finger only counts once it lifts, so the sound is woken then too.
+    for (const type of ['pointerup', 'touchend', 'click']) window.addEventListener(type, () => MA.Audio.unlock(), true);
+    // A touch outside the search box puts the on-screen keyboard away.
+    window.addEventListener('pointerdown', (e) => {
+      const a = document.activeElement;
+      if (e.pointerType !== 'mouse' && a && a.tagName === 'INPUT' && !(e.target.closest && e.target.closest('.search'))) a.blur();
+    }, true);
     window.addEventListener('keydown', onKey);
     document.addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input'))) e.preventDefault(); });
     document.addEventListener('dragstart', (e) => e.preventDefault());

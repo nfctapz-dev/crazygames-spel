@@ -2,7 +2,7 @@
 (function () {
   const MA = window.MA, noop = () => {};
   const A = (MA.Audio = { ready: false });
-  let ctx = null, master, sfxBus, musicBus, delayIn, noiseBuf, platformMuted = false, adMuted = false, voices = 0;
+  let ctx = null, born = 0, master, sfxBus, musicBus, delayIn, noiseBuf, platformMuted = false, adMuted = false, voices = 0;
   const lastT = {};
   const settings = () => MA.Game.S().set;
 
@@ -27,10 +27,17 @@
     if (!ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
       try { build(new AC()); } catch (e) { return; }
+      born = performance.now();
       A.ready = true; A.apply(); setInterval(music, 250);
     }
-    if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
+    wake();
   };
+  // The sound engine sleeps until the first real touch ('suspended'), and on an iPhone it also
+  // stops after a phone call or a switch of tabs ('interrupted'). Any touch wakes it again.
+  function wake() {
+    if (!ctx || ctx.state === 'running' || ctx.state === 'closed' || document.hidden) return;
+    try { const p = ctx.resume(); if (p && p.catch) p.catch(noop); } catch (e) { /* not allowed yet */ }
+  }
   A.apply = function () {
     if (!ctx) return;
     const S = settings(), t = ctx.currentTime;
@@ -40,7 +47,8 @@
   };
   A.adMute = function (on) { adMuted = on; A.apply(); };
   A.suspend = function () { if (ctx && ctx.state === 'running') ctx.suspend(); };
-  A.resume = function () { if (ctx && ctx.state === 'suspended') ctx.resume(); };
+  A.resume = wake;
+  A.state = () => (ctx ? ctx.state : 'none');
 
   // ---------------------------------------------------------------- building blocks
   function env(g, t, a, d, peak) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
@@ -102,7 +110,9 @@
     deny() { if (ok('deny', 0.1)) { tone({ type: 'square', f: 170, dur: 0.09, vol: 0.06 }); tone({ type: 'square', f: 130, dur: 0.13, vol: 0.06, delay: 0.1 }); } },
     gift() { if (ok('gift', 0.1)) seq([84, 88, 91, 96], 0.05, { type: 'triangle', dur: 0.14, vol: 0.1 }); },
   };
-  MA.sfx = new Proxy(S, { get: (t, k) => (ctx && t[k]) || noop });
+  // While the engine sleeps nothing is queued: a sound asked for then would all play at once when it wakes.
+  // (A brand new engine needs a moment to start, so the very first sound is let through.)
+  MA.sfx = new Proxy(S, { get: (t, k) => (ctx && (ctx.state === 'running' || performance.now() - born < 400) && t[k]) || noop });
 
   // ---------------------------------------------------------------- music
   // Slow chords with a few bell notes on top, never the same twice. Scheduled a little ahead of the clock.

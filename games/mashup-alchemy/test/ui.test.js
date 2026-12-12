@@ -26,6 +26,8 @@ const listPos = (page, key) => page.evaluate((k) => { const r = MA.Panel.rectOf(
 const boardBox = (page) => page.evaluate(() => { const r = document.getElementById('board').getBoundingClientRect(); return [r.left, r.top, r.width, r.height]; });
 async function drag(page, from, to) { await page.mouse.move(from[0], from[1]); await page.mouse.down(); await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2 - 12, { steps: 5 }); await page.mouse.move(to[0], to[1], { steps: 5 }); await page.mouse.up(); await page.waitForTimeout(320); }
 const closeModals = async (page) => { for (let i = 0; i < 4; i++) { if (!(await page.evaluate(() => !document.getElementById('modal').hidden))) return; const b = await page.$('#modal .btn.yellow, #modal .x'); if (b) await b.click(); await page.waitForTimeout(350); } };
+// is the grey text in the search box narrower than the box?
+const placeholderFits = (page) => page.evaluate(() => { const i = document.querySelector('#search'), cs = getComputedStyle(i), c = document.createElement('canvas').getContext('2d'); c.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily; return i.placeholder.startsWith('Search') && c.measureText(i.placeholder).width <= i.clientWidth; });
 const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); return [l + w - 30, t + 30]; };
 
 (async () => {
@@ -40,6 +42,7 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'page does not scroll');
     ok(await page.evaluate(() => ['#rank', '#btn-hint', '#btn-album', '#btn-settings', '#search', '#btn-sort'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'all controls are on screen');
     ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#list .chip')).fontSize) >= 13), 'chip text is at least 13 px');
+    ok(await placeholderFits(page), 'the grey text in the search box is not cut off');
     if (shots) await page.screenshot({ path: `${shots}/d${vp[0]}-1-start.png` });
 
     await drag(page, await chipPos(page, 'water'), await chipPos(page, 'fire'));
@@ -235,6 +238,19 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     await page.context().close();
   }
 
+  // ------------------------------------------------------------ a long list in a narrow panel
+  for (const [vp, touch] of [[[800, 450], false], [[640, 360], false], [[844, 390], true], [[667, 375], true]]) {
+    console.log('long list ' + vp.join('x') + (touch ? ' touch' : ''));
+    const page = await open(browser, vp, { touch });
+    await page.evaluate(() => { MA.Game.S().log = MA.Mix.els.map((e) => e.key).slice(0, 1240); MA.Game.S().tut = 4; MA.Panel.refresh(false); MA.UI.refresh(); });
+    await page.waitForTimeout(250);
+    ok(await placeholderFits(page), 'with 1,240 things the grey text in the search box is not cut off: ' + (await page.evaluate(() => document.querySelector('#search').placeholder)));
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'page does not scroll');
+    ok(await page.evaluate(() => ['#rank', '#btn-hint', '#btn-album', '#btn-settings', '#search', '#btn-sort'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'all controls are on screen');
+    ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+    await page.context().close();
+  }
+
   // ------------------------------------------------------------ phones
   for (const vp of [[390, 844], [844, 390]]) {
     console.log('touch ' + vp.join('x'));
@@ -246,6 +262,8 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'page does not scroll');
     ok(await page.evaluate(() => ['#rank', '#btn-hint', '#btn-album', '#btn-settings', '#search', '#btn-sort'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'all controls are on screen');
     ok(await page.evaluate(() => document.querySelector('#list .chip').getBoundingClientRect().height >= 30), 'chips are tall enough for a finger');
+    ok(await page.evaluate(() => parseFloat(getComputedStyle(document.querySelector('#search')).fontSize) >= 16), 'the search text is at least 16 px, so an iPhone does not zoom the page when it gets the focus');
+    ok(await placeholderFits(page), 'the grey text in the search box is not cut off');
     if (shots) await page.screenshot({ path: `${shots}/t${vp[0]}-1-start.png` });
     await swipe(await chipPos(page, 'water'), await chipPos(page, 'fire'));
     let s = await state(page);
@@ -267,6 +285,21 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     const n = s.board.length, lp = await listPos(page, 'water');
     await swipe(lp, [lp[0], lp[1] - 60], 0, 5);
     ok((await state(page)).board.length === n, 'a swipe over the list adds nothing');
+    // a touch outside the search box takes the focus away, which closes the on-screen keyboard
+    const searchPos = () => page.evaluate(() => { const r = document.querySelector('#search').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+    const focused = () => page.evaluate(() => document.activeElement && document.activeElement.id);
+    await tap(await searchPos());
+    ok((await focused()) === 'search', 'a tap on the search box gives it the focus');
+    await touch('touchStart', [await chipPos(page, 'steam')]); await page.waitForTimeout(60);
+    ok((await focused()) !== 'search', 'touching a chip on the board takes the focus from the search box');
+    await touch('touchEnd', []); await page.waitForTimeout(450);
+    if ((await state(page)).sel) { await tap(await chipPos(page, 'steam')); }
+    await tap(await searchPos());
+    const before = (await state(page)).board.length;
+    await tap(await listPos(page, 'water'));
+    ok((await focused()) !== 'search' && (await state(page)).board.length === before + 1, 'tapping a thing in the list adds it and takes the focus from the search box');
+    await page.evaluate(() => MA.Board.deselect());
+    await page.waitForTimeout(350);
     // long press on a chip shows its card
     const cp = await chipPos(page, 'steam');
     await touch('touchStart', [cp]); await page.waitForTimeout(750); await touch('touchEnd', []); await page.waitForTimeout(300);
@@ -274,6 +307,13 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     if (shots) await page.screenshot({ path: `${shots}/t${vp[0]}-2-info.png` });
     await tap(await page.evaluate(() => { const r = document.querySelector('#modal .x').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
     ok(!(await state(page)).modal, 'the close button closes it');
+    // turning the phone keeps the chips on the board and the controls on screen
+    await page.setViewportSize({ width: vp[1], height: vp[0] }); await page.waitForTimeout(350);
+    ok(await page.evaluate(() => Array.from(document.querySelectorAll('#chips .bchip')).every((e) => { const r = e.getBoundingClientRect(), b = document.getElementById('board').getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1 && r.top >= b.top - 1 && r.bottom <= b.bottom + 1; })), 'after turning the phone every chip is still inside the board');
+    ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight && ['#rank', '#btn-hint', '#btn-album', '#btn-settings', '#search', '#btn-sort'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'after turning the phone all controls are on screen and the page does not scroll');
+    ok(await placeholderFits(page), 'after turning the phone the grey text in the search box is not cut off');
+    if (shots) await page.screenshot({ path: `${shots}/t${vp[0]}-2b-turned.png` });
+    await page.setViewportSize({ width: vp[0], height: vp[1] }); await page.waitForTimeout(350);
     await tap(await page.evaluate(() => { const r = document.querySelector('#btn-album').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }));
     ok((await state(page)).modal, 'the album opens with a tap');
     if (shots) await page.screenshot({ path: `${shots}/t${vp[0]}-3-album.png` });
@@ -283,6 +323,35 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
   }
 
   await browser.close();
+
+  // ------------------------------------------------------------ sound on a touch screen
+  // A browser lets sound start only after a real touch, and a finger counts once it lifts.
+  // Nothing is run inside the page before the tap here, because that would count as a touch too.
+  {
+    console.log('sound after the first tap');
+    const strict = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] });
+    for (const kind of ['finger', 'mouse']) {
+      const ctx = await strict.newContext({ viewport: { width: 390, height: 844 }, hasTouch: kind === 'finger', isMobile: kind === 'finger' });
+      const page = await ctx.newPage();
+      await page.route('**/crazygames-sdk-v3.js', (r) => r.abort());
+      await page.goto(url);
+      await page.waitForTimeout(4500);                            // the start screen is gone by now
+      if (kind === 'finger') {
+        const cdp = await ctx.newCDPSession(page);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 330, id: 1 }] });
+        await page.waitForTimeout(50);
+        await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      } else await page.mouse.click(200, 330);
+      await page.waitForTimeout(400);
+      const body = await page.$('body');
+      const st = await body.evaluate(() => ({ boot: !!document.getElementById('boot'), audio: MA.Audio.state() }));
+      ok(!st.boot, 'the game has started');
+      ok(st.audio === 'running', 'the sound runs after the first ' + (kind === 'finger' ? 'tap' : 'click') + ': ' + st.audio);
+      await ctx.close();
+    }
+    await strict.close();
+  }
+
   console.log(fails ? fails + ' of ' + checks + ' checks FAILED' : 'all ' + checks + ' checks passed');
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

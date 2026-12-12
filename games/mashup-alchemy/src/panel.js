@@ -46,14 +46,24 @@
     more(keep ? had : 0);
     listEl.scrollTop = keep ? top : 0;
   }
+  // The grey text in the search box is shortened until it fits, so it is never cut off in a narrow list.
+  let ruler = null;
+  function fits(text) {
+    const cs = getComputedStyle(searchEl);
+    ruler = ruler || document.createElement('canvas').getContext('2d');
+    ruler.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
+    return ruler.measureText(text).width <= searchEl.clientWidth - 3;
+  }
   function head() {
     const n = G.list('all').length;
-    searchEl.placeholder = 'Search ' + U.fmt(n) + ' things';
+    const full = 'Search ' + U.fmt(n) + ' things';
+    searchEl.placeholder = fits(full) ? full : 'Search';
     sortBtn.textContent = G.S().sort === 'az' ? 'A–Z' : 'New';
     sortBtn.title = G.S().sort === 'az' ? 'Sorted by name' : 'Newest first';
     clearX.hidden = !query;
   }
   P.refresh = function (keep) { compute(); render(keep !== false); head(); };
+  P.head = head;
   // A new thing was found: show it at the top with a glow.
   P.onFound = function (key) {
     compute(); render(true); head();
@@ -75,6 +85,7 @@
     for (const f of FILTERS) filtersEl.append(U.el('button.filter' + (f.id === filter ? '.on' : ''), { type: 'button', title: f.name, data: { id: f.id }, onclick: () => { MA.sfx.click(); P.setFilter(f.id); } }, [U.el('span.ico', { text: f.icon }), U.el('span.fl', { text: f.name })]));
     // the wheel moves these rows sideways
     for (const row of [filtersEl, U.$('#wishes')]) row.addEventListener('wheel', (e) => { row.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
+    window.addEventListener('resize', head);
     sortBtn.addEventListener('click', () => { G.S().sort = G.S().sort === 'az' ? 'new' : 'az'; G.commit(); MA.sfx.click(); P.refresh(false); });
     searchEl.addEventListener('input', () => { query = searchEl.value.trim().toLowerCase(); P.refresh(false); });
     searchEl.addEventListener('keydown', (e) => {
