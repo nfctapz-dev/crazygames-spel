@@ -29,8 +29,12 @@
     G.load();
     MA.Audio.init(); MA.FX.init(); MA.Board.init(); MA.Panel.init(); MA.UI.init();
     MA.Board.restore();
-    try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* no font API */ }
-    MA.Board.remeasure(); MA.Panel.head();
+    let fontsIn = false;
+    try { if (document.fonts && document.fonts.ready) await Promise.race([document.fonts.ready.then(() => { fontsIn = true; }), new Promise((r) => setTimeout(r, 1500))]); } catch (e) { /* no font API */ }
+    MA.Board.remeasure(); MA.Panel.head(true);
+    // on a slow connection the fonts can arrive after the start: the search text is measured once more then
+    // (the board does the same for its chips)
+    try { if (!fontsIn && document.fonts && document.fonts.ready) document.fonts.ready.then(() => MA.Panel.head(true)); } catch (e) { /* no font API */ }
     CG.loadingStop();
     const splash = document.getElementById('boot');
     splash.classList.add('out'); setTimeout(() => splash.remove(), 450);

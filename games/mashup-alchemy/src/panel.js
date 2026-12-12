@@ -46,18 +46,19 @@
     more(keep ? had : 0);
     listEl.scrollTop = keep ? top : 0;
   }
-  // The grey text in the search box is shortened until it fits, so it is never cut off in a narrow list.
-  let ruler = null;
+  // The grey text in the search box is shortened when it does not fit, so it is never cut off in a narrow list.
+  // Measuring costs a layout, so it is only done again when the text gets longer or the window changes.
+  let ruler = null, fitKey = '', short = false;
   function fits(text) {
     const cs = getComputedStyle(searchEl);
     ruler = ruler || document.createElement('canvas').getContext('2d');
     ruler.font = cs.fontWeight + ' ' + cs.fontSize + ' ' + cs.fontFamily;
-    return ruler.measureText(text).width <= searchEl.clientWidth - 3;
+    return Math.max(ruler.measureText(text.replace(/\d/g, '0')).width, ruler.measureText(text.replace(/\d/g, '8')).width) <= searchEl.clientWidth - 3;
   }
-  function head() {
-    const n = G.list('all').length;
-    const full = 'Search ' + U.fmt(n) + ' things';
-    searchEl.placeholder = fits(full) ? full : 'Search';
+  function head(again) {
+    const n = G.list('all').length, full = 'Search ' + U.fmt(n) + ' things', key = full.length + '|' + G.S().sort + '|' + window.innerWidth + 'x' + window.innerHeight;
+    if (again === true || key !== fitKey) { fitKey = key; short = !fits(full); }
+    searchEl.placeholder = short ? 'Search' : full;
     sortBtn.textContent = G.S().sort === 'az' ? 'A–Z' : 'New';
     sortBtn.title = G.S().sort === 'az' ? 'Sorted by name' : 'Newest first';
     clearX.hidden = !query;
@@ -85,7 +86,7 @@
     for (const f of FILTERS) filtersEl.append(U.el('button.filter' + (f.id === filter ? '.on' : ''), { type: 'button', title: f.name, data: { id: f.id }, onclick: () => { MA.sfx.click(); P.setFilter(f.id); } }, [U.el('span.ico', { text: f.icon }), U.el('span.fl', { text: f.name })]));
     // the wheel moves these rows sideways
     for (const row of [filtersEl, U.$('#wishes')]) row.addEventListener('wheel', (e) => { row.scrollLeft += e.deltaY + e.deltaX; e.preventDefault(); }, { passive: false });
-    window.addEventListener('resize', head);
+    window.addEventListener('resize', () => head(true));
     sortBtn.addEventListener('click', () => { G.S().sort = G.S().sort === 'az' ? 'new' : 'az'; G.commit(); MA.sfx.click(); P.refresh(false); });
     searchEl.addEventListener('input', () => { query = searchEl.value.trim().toLowerCase(); P.refresh(false); });
     searchEl.addEventListener('keydown', (e) => {
