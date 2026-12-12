@@ -17,7 +17,7 @@ body::before { content: ''; position: fixed; inset: 0; pointer-events: none; opa
 button { font: inherit; color: inherit; border: 0; background: none; padding: 0; margin: 0; cursor: pointer; outline: none; touch-action: manipulation; }
 [hidden] { display: none !important; }
 .ico, .e { font-family: var(--emoji); font-weight: 400; line-height: 1; }
-.scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; }
+.scroll { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .25) transparent; overscroll-behavior: contain; }
 .scroll::-webkit-scrollbar { width: .45rem; height: 0; }
 .scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, .22); border-radius: 1rem; }
 
@@ -60,6 +60,8 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .pill.hint small { font-size: .7em; font-weight: 700; opacity: .75; min-width: 2.2em; }
 .pill.hint.bump { animation: bump .45s; }
 .pill.hint.active { box-shadow: 0 .17em 0 #a86a00, 0 0 0 .18em rgba(255, 255, 255, .85); }
+.pill.hint.nudge { animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 0%, 100% { transform: scale(1); box-shadow: 0 .17em 0 #a86a00, 0 0 0 0 rgba(255, 233, 122, 0); } 50% { transform: scale(1.07); box-shadow: 0 .17em 0 #a86a00, 0 0 1.1em .3em rgba(255, 233, 122, .75); } }
 @keyframes bump { 0% { transform: scale(1); } 35% { transform: scale(1.18); } 100% { transform: scale(1); } }
 @media (max-width: 1040px) { #logo { display: none; } }
 @media (max-width: 640px) { .pill .lbl { display: none; } .pill { padding: 0 .6em; } .rank-text { min-width: 5.6em; } }
@@ -103,7 +105,6 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .wm-title { font: 400 clamp(1.9rem, 7.5vmin, 4.8rem) 'Lilita One', sans-serif; }
 .wm-sub { font-size: 1.05rem; margin-top: .3em; }
 #board.busy #watermark { opacity: 0; }
-#board.busy .wm-sub { visibility: hidden; }
 .bchip { position: absolute; z-index: 1; transform: translate(-50%, -50%); touch-action: none; max-width: 94%; }
 .bchip.fly { transition: left .17s ease-in, top .17s ease-in; z-index: 3; }
 .bchip.drag { z-index: 60; }
@@ -224,6 +225,7 @@ button { font: inherit; color: inherit; border: 0; background: none; padding: 0;
 .on > .switch { background: #4cd964; }
 .on > .switch::after { left: 1.36em; }
 .ranklist { display: flex; flex-direction: column; gap: .3rem; }
+.reach { color: var(--gold); font-weight: 600; }
 .rankrow { display: flex; align-items: center; gap: .7em; padding: .4em .7em; border-radius: .8em; background: rgba(255, 255, 255, .06); font-size: .95rem; }
 .rankrow .ico { font-size: 1.25em; width: 1.4em; text-align: center; }
 .rankrow .grow { flex: 1; }

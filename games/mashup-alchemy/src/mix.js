@@ -112,6 +112,7 @@
   const cache = new Map(), named = new Map();
   // The thing behind a key, or null when the key means nothing (for example after an element was renamed).
   const get = (Mix.get = function (key) {
+    if (typeof key !== 'string') return null;
     const e = bySlug.get(key);
     if (e) return e;
     let it = cache.get(key);

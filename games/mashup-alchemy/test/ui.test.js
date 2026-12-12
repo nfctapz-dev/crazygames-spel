@@ -2,7 +2,8 @@
 const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : '';
-const url = 'file://' + path.resolve(__dirname, '../index.html');
+// MA_DIR=../../dist/mashup-alchemy runs the same checks against the packed build
+const url = 'file://' + path.resolve(process.env.MA_DIR || path.join(__dirname, '..'), 'index.html');
 let fails = 0, checks = 0;
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; console.log('  FAIL ' + msg); } };
 
@@ -211,6 +212,17 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     if (shots) await page.screenshot({ path: `${shots}/x-mashup.png` });
     await page.click('#filters .filter[data-id="mash"]'); await page.waitForTimeout(150);
     ok(await page.evaluate(() => document.querySelectorAll('#list .chip.mash').length === 1), 'the mashup filter lists it');
+    // the filter for things that can still make something new, the note in the rank window and the hint nudge
+    await page.click('#filters .filter[data-id="hot"]'); await page.waitForTimeout(150);
+    ok(await page.evaluate(() => { const n = document.querySelectorAll('#list .chip'); return n.length > 0 && Array.from(n).every((c) => MA.Game.isHot(c.dataset.key)); }), 'the "can make new" filter only lists things with a new recipe in reach');
+    await page.click('#rank'); await page.waitForTimeout(250);
+    ok(await page.evaluate(() => { const p = document.querySelector('#modal .reach'); return !!p && p.textContent.includes(String(MA.Game.readyNow())); }), 'the rank window says how many new things are in reach');
+    await page.keyboard.press('Escape'); await page.waitForTimeout(200);
+    await page.evaluate(() => { MA.Game.S().hint = null; MA.UI.hintCard(); MA.UI.nudge(60); });
+    ok(await page.evaluate(() => document.getElementById('btn-hint').classList.contains('nudge')), 'the hint button glows after a quiet while');
+    await page.click('#btn-hint', { force: true }); await page.waitForTimeout(250);   // the button is moving: no wait for it to stand still
+    ok(await page.evaluate(() => !document.getElementById('btn-hint').classList.contains('nudge') && !!MA.Game.S().hint), 'taking the hint stops the glow');
+    await page.click('#filters .filter[data-id="all"]'); await page.waitForTimeout(150);
     // start over
     await page.click('#btn-settings'); await page.waitForTimeout(200);
     await page.click('#modal .rowbtn >> nth=4'); await page.waitForTimeout(200);

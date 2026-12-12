@@ -58,6 +58,13 @@
   };
 
   // ---------------------------------------------------------------- hints
+  // The hint button starts to glow when nothing new has been found for a while.
+  let quiet = 0;
+  UI.nudge = function (seconds) {
+    quiet = seconds == null ? 0 : quiet + seconds;
+    const on = quiet >= 45 && S().hints > 0 && !S().hint && modalEl.hidden && G.count() < G.total;
+    hintBtn.classList.toggle('nudge', on);
+  };
   UI.hintCard = function (pop) {
     const h = S().hint;
     hintBtn.classList.toggle('active', !!h);
@@ -76,7 +83,7 @@
     const h = G.useHint(targetKey);
     if (h === 'empty') { MA.sfx.deny(); UI.hintShop(); return; }
     if (!h) { UI.toast('🏆 Nothing left to find. You have it all!', 'gold'); return; }
-    hintHidden = false;
+    hintHidden = false; UI.nudge();
     MA.sfx.hint(); UI.top(); UI.hintCard(true);
     U.flash(hintBtn, 'bump', 500);
     UI.coachDone(4);
@@ -130,6 +137,7 @@
       }
     }
     if (out.hintDone || !S().hint) UI.hintCard();
+    if (out.isNew && !out.item.mash) UI.nudge();
     UI.top();
     if (wishWon) setTimeout(() => UI.wishes(true), 900); else if (out.isNew && !out.item.mash) UI.wishes();
     if (queue.length) setTimeout(UI.next, 900);
@@ -250,6 +258,7 @@
     const rows = G.RANKS.map((k, i) => el('div.rankrow' + (i < r.index ? '.done' : i === r.index ? '.now' : '.locked'), null, [el('span.ico', { text: i <= r.index + 1 ? k.icon : '🔒' }), el('span.grow', { text: i <= r.index + 1 ? k.name : '???' }), el('small', { text: i === 0 ? 'start' : U.fmt(k.at) + ' found' })]));
     UI.open(sheet('mid', r.cur.icon + ' ' + r.cur.name, [
       el('p', { text: r.next ? 'Find ' + plural(r.next.at - r.count, 'more thing') + ' to become ' + r.next.name + '. Every new rank gives 2 hints.' : 'You found everything there is. Incredible!' }),
+      r.count < G.total ? el('p.reach', { text: '✨ ' + plural(G.readyNow(), 'new thing') + ' can be made right now from what you have.' }) : null,
       el('div.stats', null, [
         el('div.stat', null, [el('b', { text: U.fmt(r.count) }), el('small', { text: 'things found' })]),
         el('div.stat', null, [el('b', { text: U.fmt(G.mashCount()) }), el('small', { text: 'mashups' })]),

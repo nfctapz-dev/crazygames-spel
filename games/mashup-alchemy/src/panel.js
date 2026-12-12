@@ -3,18 +3,19 @@
   const MA = window.MA, U = MA.U, Mix = MA.Mix, G = MA.Game;
   const P = (MA.Panel = {});
   const PAGE = 120;
-  const FILTERS = [{ id: 'all', name: 'All', icon: '✨' }, { id: 'els', name: 'Elements', icon: '⚗️' }, { id: 'mash', name: 'Mashups', icon: '🧬' }]
+  // 'hot' shows only the things that can still make something new with what the player has
+  const FILTERS = [{ id: 'all', name: 'All', icon: '📋' }, { id: 'hot', name: 'Can make new', icon: '✨' }, { id: 'els', name: 'Elements', icon: '⚗️' }, { id: 'mash', name: 'Mashups', icon: '🧬' }]
     .concat(Mix.themes.map((t, i) => ({ id: 't' + i, name: t.name, icon: t.icon, theme: i })));
   let listEl, filtersEl, searchEl, sortBtn, clearX;
   let filter = 'all', query = '', items = [], shown = 0, down = null;
 
   function compute() {
     const f = FILTERS.find((x) => x.id === filter) || FILTERS[0];
-    let keys = G.list(f.id === 'mash' ? 'mash' : f.id === 'all' ? 'all' : 'els');
+    const keys = G.list(f.id === 'mash' ? 'mash' : f.id === 'all' ? 'all' : 'els');
     items = [];
     for (let i = keys.length - 1; i >= 0; i--) {                  // newest first
       const it = Mix.get(keys[i]);
-      if (!it || (f.theme != null && it.theme !== f.theme)) continue;
+      if (!it || (f.theme != null && it.theme !== f.theme) || (f.id === 'hot' && !G.isHot(it.key))) continue;
       if (query && !it.name.toLowerCase().includes(query)) continue;
       items.push(it);
     }
@@ -39,7 +40,7 @@
     const top = listEl.scrollTop, had = shown;
     U.clear(listEl); shown = 0;
     if (!items.length) {
-      listEl.append(U.el('div.empty', { text: query ? 'Nothing found for "' + query + '"' : filter === 'mash' ? 'No mashups yet. Mix two things that have no recipe and see what happens!' : 'Nothing here yet. Keep mixing!' }));
+      listEl.append(U.el('div.empty', { text: query ? 'Nothing found for "' + query + '"' : filter === 'mash' ? 'No mashups yet. Mix two things that have no recipe and see what happens!' : filter === 'hot' ? 'You found everything there is to find. Mashups never run out!' : 'Nothing here yet. Keep mixing!' }));
       return;
     }
     more(keep ? had : 0);

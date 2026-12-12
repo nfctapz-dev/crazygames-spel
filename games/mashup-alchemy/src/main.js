@@ -9,6 +9,7 @@
     lastTick = now;
     const out = G.tick(document.hidden ? 0 : dt);
     MA.UI.hints();
+    MA.UI.nudge(document.hidden ? 0 : dt);
     if (out.hints && !document.hidden) { MA.UI.toast('💡 A free hint arrived'); U.flash(U.$('#btn-hint'), 'bump', 500); MA.sfx.gift(); }
     if (out.day) { MA.UI.wishes(true); MA.UI.toast('📅 A new daily wish is here'); }
   }
@@ -41,6 +42,13 @@
     window.addEventListener('keydown', onKey);
     document.addEventListener('contextmenu', (e) => { if (!(e.target.closest && e.target.closest('input'))) e.preventDefault(); });
     document.addEventListener('dragstart', (e) => e.preventDefault());
+    // a list that is at its end must not hand the wheel on to the page around the game
+    window.addEventListener('wheel', (e) => {
+      const sc = e.target.closest && e.target.closest('.scroll');
+      if (!sc || e.defaultPrevented) return;
+      const can = e.deltaY < 0 ? sc.scrollTop > 0 : sc.scrollTop + sc.clientHeight < sc.scrollHeight - 1;
+      if (!can) e.preventDefault();
+    }, { passive: false });
     document.addEventListener('visibilitychange', () => { if (document.hidden) { MA.Audio.suspend(); G.flush(); } else { MA.Audio.resume(); lastTick = 0; } });
     window.addEventListener('pagehide', () => G.flush());
     setInterval(tick, 1000);
