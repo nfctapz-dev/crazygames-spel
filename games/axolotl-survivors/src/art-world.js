@@ -36,6 +36,7 @@
         oval(c, x, y + rad * 0.5, rad * 1.2, rad * 0.5, alpha(darken(bg.sand2, 0.3), 0.3));
         oval(c, x, y, rad, rad * 0.72, mix(bg.sand2, bg.deep, 0.3)); oval(c, x - rad * 0.25, y - rad * 0.22, rad * 0.45, rad * 0.25, alpha('#ffffff', 0.35));
       }
+      c.fillStyle = bg.tint; c.fillRect(0, 0, TILE, TILE);
       if (bg.decor === 'abyss') for (let i = 0; i < 46; i++) { const x = r() * TILE, y = r() * TILE; Art.softGlow(c, x, y, 5 + r() * 6, i % 3 ? '#3df2e0' : '#ff5fd8', 0.35); dot(c, x, y, 0.9, '#dffcff'); }
       if (bg.decor === 'kelp') for (let i = 0; i < 26; i++) { const x = r() * TILE, y = r() * TILE, rad = 16 + r() * 30; wrap(x, y, rad, () => { const g = c.createRadialGradient(0, 0, rad * 0.2, 0, 0, rad); g.addColorStop(0, alpha('#3f8f4a', 0.3)); g.addColorStop(1, alpha('#3f8f4a', 0)); c.fillStyle = g; c.beginPath(); c.arc(0, 0, rad, 0, TAU); c.fill(); }); }
       return { cv, k: n / TILE };

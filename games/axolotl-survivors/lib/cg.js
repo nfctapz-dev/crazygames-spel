@@ -70,6 +70,9 @@
       try { if (!sdk().user.isUserAccountAvailable) return null; return await sdk().user.getUser(); } catch (e) { return null; }
     },
 
+    // Tells the game when the player logs in or out on the platform.
+    onAuth(listener) { safe((s) => s.user.addAuthListener((u) => listener(u || null))); },
+
     // Midgame ad at a natural break. hooks.pause()/resume() mute and freeze the game.
     // Resolves when the game may continue. The platform handles frequency capping.
     midgameAd(hooks = {}) {

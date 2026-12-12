@@ -189,7 +189,7 @@
     // enemy shots: 0 = spike, 1 = orb
     eshot0: () => mk(9, 6, (c) => { shape(c, (c) => { c.moveTo(-7, -3.2); c.lineTo(8, 0); c.lineTo(-7, 3.2); c.closePath(); }, '#fff2a8', '#7a2a05', null, 1.5); }),
     eshot1: () => mk(13, 13, (c) => { softGlow(c, 0, 0, 13, '#ff3d7a', 0.7); c.beginPath(); c.arc(0, 0, 6.6, 0, TAU); c.fillStyle = '#ff3d7a'; c.fill(); c.strokeStyle = '#4a0520'; c.lineWidth = 1.6; c.stroke(); dot(c, 0, 0, 3.6, '#ffd0e0'); dot(c, -1.2, -1.4, 1.4, '#fff'); }),
-    shadow: () => mk(20, 8, (c) => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 20); g.addColorStop(0, 'rgba(10,30,60,0.34)'); g.addColorStop(0.6, 'rgba(10,30,60,0.2)'); g.addColorStop(1, 'rgba(10,30,60,0)'); c.scale(1, 0.4); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fill(); }, 0.5),
+    shadow: () => mk(20, 8, (c) => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 20); g.addColorStop(0, 'rgba(8,30,60,0.42)'); g.addColorStop(0.6, 'rgba(8,30,60,0.26)'); g.addColorStop(1, 'rgba(10,30,60,0)'); c.scale(1, 0.4); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 20, 0, TAU); c.fill(); }, 0.5),
     glow: () => mk(32, 32, (c) => softGlow(c, 0, 0, 32, '#ffffff', 1), 0.5),
   };
   Art.weapon = (name) => Art.get('w:' + name, WS[name]);
@@ -298,4 +298,14 @@
       x += 78; if (x > W - 40) { x = 44; y += 130; }
     }
   };
+})();
+
+// Pictures for the page (cards, menus): data URLs so the same icon can be used in many places.
+(function () {
+  const AX = window.AX, Art = AX.Art, urls = new Map();
+  const make = (key, w, h, draw) => { let u = urls.get(key); if (!u) { const cv = Art.canvas(w, h), c = cv.getContext('2d'); c.lineJoin = c.lineCap = 'round'; draw(c); u = cv.toDataURL('image/png'); urls.set(key, u); } return u; };
+  Art.iconURL = (id) => make('icon:' + id, 136, 136, (c) => { c.scale(2, 2); c.translate(34, 34); Art.drawIcon(c, id); });
+  Art.axoURL = (id, mood) => make('axo:' + id + ':' + (mood || 'normal'), 264, 196, (c) => { c.scale(3.1, 3.1); c.translate(40, 31); Art.drawAxo(c, AX.D.char(id).pal, { t: 0.22, mood }); });
+  Art.chestURL = (tier, open) => make('chest:' + tier + ':' + (open ? 1 : 0), 260, 300, (c) => { c.scale(4.6, 4.6); c.translate(28, 46); Art.drawChest(c, tier, open); });
+  Art.enemyURL = (type, variant) => make('en:' + type + ':' + variant, 200, 160, (c) => { c.scale(3, 3); c.translate(33, 27); Art.drawEnemy(c, type, variant, 0.15); });
 })();

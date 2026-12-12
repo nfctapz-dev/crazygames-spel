@@ -159,7 +159,7 @@
     }
   }
   function caustics(camX, camY) {
-    const a = [0.2, 0.15, 0.12, 0.07][stage.variant];
+    const a = [0.13, 0.11, 0.1, 0.07][stage.variant];
     if (!causPat || causKey !== c) { causPat = c.createPattern(Art.caustics().cv, 'repeat'); causKey = c; }
     c.globalCompositeOperation = 'lighter'; c.fillStyle = causPat;
     const layer = (scale, dx, dy, al) => {
@@ -416,7 +416,7 @@
     c.globalAlpha = 1;
     c.drawImage(Art.vignette(stage.bg.dark, stage.bg.deep).cv, 0, 0, W, H);
     const low = p && !R.menu && G.state === 'play' && p.hp < p.maxHp * 0.3 ? 0.25 + 0.2 * Math.sin(R.time * 6) : 0, red = Math.max(hurtFlash, low);
-    if (red > 0.01) { c.globalAlpha = Math.min(1, red * 1.5); c.drawImage(Art.vignette(0.6, '#ff1038').cv, 0, 0, W, H); c.globalAlpha = 1; }
+    if (red > 0.01) { c.globalAlpha = Math.min(1, red * 1.3); c.drawImage(Art.vignette(0.42, '#ff1038').cv, 0, 0, W, H); c.globalAlpha = 1; }
     if (goldFlash > 0.01) { c.fillStyle = 'rgba(255,225,120,' + goldFlash * 0.5 + ')'; c.fillRect(0, 0, W, H); }
     if (whiteFlash > 0.01) { c.fillStyle = 'rgba(255,255,255,' + whiteFlash + ')'; c.fillRect(0, 0, W, H); }
     hurtFlash = Math.max(0, hurtFlash - dt * 1.8); whiteFlash = Math.max(0, whiteFlash - dt * 2.2); goldFlash = Math.max(0, goldFlash - dt * 1.6);
