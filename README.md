@@ -7,7 +7,9 @@ Webbspel för CrazyGames. De äldre är byggda med Phaser 3, de nyare i ren HTML
 
 - Recepten skrivs i `data/*.txt` (formatet står överst i `tools/compile.js`). `node tools/compile.js` kontrollerar dem och skriver `src/data.js`. Flaggor: `--puns`, `--icons`, `--dead`, `--why Namn`.
 - `src/mix.js` är blandningsmotorn (recept, ordlekar och mashup-reglerna med spärrlistan för namn), `src/game.js` är regler och sparfil utan DOM.
-- Testa (körs från `games/mashup-alchemy/`): `node test/mix.test.js` (alla par), `node test/bot.test.js` (tempo), `node test/ui.test.js` (Playwright, dator och mobil), `node test/sdk.test.js` (mot en SDK-attrapp och i en ram). `MA_DIR=../../dist/mashup-alchemy` kör webbläsartesterna mot den packade filen.
+- Testa (körs från `games/mashup-alchemy/`): `node test/mix.test.js` (alla par), `node test/bot.test.js` (tempo), `node test/ui.test.js` (Playwright, dator och mobil), `node test/sdk.test.js` (mot en SDK-attrapp och i en ram), `node test/restless.test.js [varv] [startvärde]` (en spelare som trycker på måfå, ingenting får ligga dubbelt på bordet). `MA_DIR=../../dist/mashup-alchemy` kör webbläsartesterna mot den packade filen, och `MA_ONLY=hammering` kör bara de delar av `ui.test.js` som har det ordet i namnet.
+- Bordet: samma sak ligger aldrig två gånger om spelaren inte själv bär dit en till från listan. Dubbeltryck kopierar inte, en blandning som ger något som redan ligger där smälter ihop de två, och en sak som kom från listan och gav "Nothing new" försvinner igen (`src/board.js`: `meld`, `stay`, `back`).
+- `ui.test.js` och `restless.test.js` hämtar spelet från en egen liten webbserver (`test/serve.js`). Öppnad som fil från disk ger testwebbläsaren ibland en omladdad sida en tom localStorage (11 av 100 omladdningar mätt här, 0 av 100 över http).
 - Paketera: `scripts/build-mashup.sh` ger `dist/mashup-alchemy.zip` (cirka 165 KB). `node scripts/mashup-preview.js <mapp>` gör en fristående testsida utan SDK.
 - Omslag och video: `node scripts/mashup-media/covers.js <mapp>`, `node scripts/mashup-media/record.js <land|port> <mapp>` och sedan `scripts/axolotl-media/cut.py`.
 

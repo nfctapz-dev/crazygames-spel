@@ -66,11 +66,20 @@
   P.refresh = function (keep) { compute(); render(keep !== false); head(); };
   P.head = head;
   // A new thing was found: show it at the top with a glow.
-  P.onFound = function (key) {
+  // The list holds still while the player is tapping in it, so nothing jumps away under the finger and a quick
+  // next tap cannot land on the wrong thing. The new thing is put in a moment after the last tap.
+  const QUIET = 400;
+  let touched = -1e9, fresh = [], later = 0;
+  function putIn() {
+    clearTimeout(later); later = 0;
+    if (!fresh.length) return;
+    const wait = down ? 120 : touched + QUIET - performance.now();
+    if (wait > 0) { later = setTimeout(putIn, wait + 4); return; }
+    const keys = fresh; fresh = [];
     compute(); render(true); head();
-    const node = listEl.querySelector('.chip[data-key="' + key + '"]');
-    if (node) U.flash(node, 'fresh', 1800);
-  };
+    for (const key of keys) { const node = listEl.querySelector('.chip[data-key="' + key + '"]'); if (node) U.flash(node, 'fresh', 1800); }
+  }
+  P.onFound = function (key) { fresh.push(key); putIn(); };
   P.setFilter = function (id) {
     filter = id;
     for (const b of filtersEl.children) b.classList.toggle('on', b.dataset.id === id);
@@ -91,7 +100,7 @@
     searchEl.addEventListener('input', () => { query = searchEl.value.trim().toLowerCase(); P.refresh(false); });
     searchEl.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { searchEl.value = ''; query = ''; searchEl.blur(); P.refresh(false); e.stopPropagation(); }
-      else if (e.key === 'Enter' && items.length) { const n = listEl.querySelector('.chip'); MA.Board.tapItem(items[0].key, n ? n.getBoundingClientRect() : null); searchEl.select(); }
+      else if (e.key === 'Enter' && !e.repeat && items.length) { const n = listEl.querySelector('.chip'); MA.Board.tapItem(items[0].key, n ? n.getBoundingClientRect() : null); searchEl.select(); }
     });
     clearX.addEventListener('click', () => { searchEl.value = ''; query = ''; P.refresh(false); searchEl.focus(); });
     listEl.addEventListener('scroll', () => { if (shown < items.length && listEl.scrollTop + listEl.clientHeight > listEl.scrollHeight - 320) more(); });
@@ -102,6 +111,7 @@
       const node = e.target.closest('.chip');
       if (!node || down || (e.pointerType === 'mouse' && e.button !== 0)) return;
       MA.Audio.unlock();
+      touched = performance.now();
       const d = (down = { key: node.dataset.key, node, id: e.pointerId, sx: e.clientX, sy: e.clientY, t0: performance.now(), touch: e.pointerType !== 'mouse', picked: false, moved: false, timer: 0 });
       if (d.touch) d.timer = setTimeout(() => { if (down === d && !d.moved) { d.picked = true; node.classList.add('picked'); MA.sfx.pick(); } }, 190);
     });
@@ -118,6 +128,7 @@
       down = null; clearTimeout(d.timer); d.node.classList.remove('picked');
       if (e.type !== 'pointerup' || d.moved) return;
       if (d.touch && d.picked && performance.now() - d.t0 > 520) { MA.UI.info(d.key); return; }   // a long press shows the card
+      touched = performance.now();
       MA.Board.tapItem(d.key, d.node.getBoundingClientRect());
     };
     window.addEventListener('pointerup', end);

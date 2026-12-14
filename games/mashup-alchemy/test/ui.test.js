@@ -3,8 +3,11 @@ const { chromium } = require('playwright');
 const path = require('path'), fs = require('fs');
 const shots = process.argv.includes('--shots') ? process.argv[process.argv.indexOf('--shots') + 1] : '';
 // MA_DIR=../../dist/mashup-alchemy runs the same checks against the packed build
-const url = 'file://' + path.resolve(process.env.MA_DIR || path.join(__dirname, '..'), 'index.html');
+// MA_ONLY=hammering runs only the parts whose name has that word (to try one part again while fixing it)
+const serve = require('./serve.js');
+let url = '';                    // the game on a small web server of our own (see serve.js for why it is not opened as a file)
 let fails = 0, checks = 0;
+const only = process.env.MA_ONLY || '', want = (name) => !only || name.includes(only);
 const ok = (cond, msg) => { checks++; if (!cond) { fails++; console.log('  FAIL ' + msg); } };
 
 async function open(browser, vp, opts = {}) {
@@ -14,9 +17,12 @@ async function open(browser, vp, opts = {}) {
   page.on('pageerror', (e) => page.errors.push('pageerror ' + e.message));
   page.on('console', (m) => { if (m.type() === 'error' && !/ERR_FAILED|net::/.test(m.text())) page.errors.push('console ' + m.text()); });
   await page.route('**/crazygames-sdk-v3.js', (r) => r.abort());
-  if (opts.save) await page.addInitScript((s) => { if (!sessionStorage.getItem('seeded')) { localStorage.setItem('mashup-alchemy-v1', s); sessionStorage.setItem('seeded', '1'); } }, JSON.stringify(opts.save));
-  await page.goto(url);
+  // A prepared save is put in before the page's own scripts run, on the first load only: the address ends in
+  // "#seed" for that load, so a reload keeps what the game itself has saved since.
+  if (opts.save) await page.addInitScript((s) => { if (location.hash === '#seed') localStorage.setItem('mashup-alchemy-v1', s); }, JSON.stringify(opts.save));
+  await page.goto(url + (opts.save ? '#seed' : ''));
   await page.waitForFunction(() => !document.getElementById('boot'), null, { timeout: 15000 });
+  if (opts.save) await page.evaluate(() => { location.hash = ''; });
   await page.waitForTimeout(300);
   return page;
 }
@@ -31,10 +37,13 @@ const placeholderFits = (page) => page.evaluate(() => { const i = document.query
 const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); return [l + w - 30, t + 30]; };
 
 (async () => {
+  const site = await serve(process.env.MA_DIR || path.join(__dirname, '..'));
+  url = site.url + 'index.html';
   const browser = await chromium.launch();
 
   // ------------------------------------------------------------ desktop, new player
   for (const vp of [[1280, 720], [800, 450], [1920, 1080]]) {
+    if (!want('desktop')) continue;
     console.log('desktop ' + vp.join('x'));
     const page = await open(browser, vp);
     let s = await state(page);
@@ -67,23 +76,22 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     ok(s.board.length === 1 && !s.board.includes('steam'), 'tapping a second chip mixes the two: ' + JSON.stringify(s.board));
     const made = s.board[0];
 
-    // double click copies
+    // a double click on a chip makes no copy
     await page.waitForTimeout(400);
     await page.mouse.dblclick(...(await chipPos(page, made))); await page.waitForTimeout(350);
     s = await state(page);
-    ok(s.board.filter((k) => k === made).length === 2, 'double click makes a copy: ' + JSON.stringify(s.board));
+    ok(s.board.length === 1 && s.board[0] === made && s.sel === null, 'a double click on a chip makes no copy: ' + JSON.stringify(s.board));
 
-    // drag a chip onto the list: gone
-    const lp = await page.evaluate(() => { const r = document.getElementById('list').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.7]; });
-    await drag(page, await chipPos(page, made, 1), lp);
-    s = await state(page);
-    ok(s.board.filter((k) => k === made).length === 1, 'dragging a chip to the list removes it');
-
-    // drag from the list to the board, then onto a chip
+    // drag from the list to the board, drag the chip back onto the list (gone), then onto a chip
     const [bl, bt, bw, bh] = await boardBox(page);
     await drag(page, await listPos(page, 'air'), [bl + bw * 0.2, bt + bh * 0.75]);
     s = await state(page);
     ok(s.board.includes('air'), 'dragging from the list puts the thing on the board: ' + JSON.stringify(s.board));
+    const lp = await page.evaluate(() => { const r = document.getElementById('list').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height * 0.7]; });
+    await drag(page, await chipPos(page, 'air'), lp);
+    s = await state(page);
+    ok(!s.board.includes('air') && s.board.includes(made), 'dragging a chip to the list removes it: ' + JSON.stringify(s.board));
+    await drag(page, await listPos(page, 'air'), [bl + bw * 0.2, bt + bh * 0.75]);
     await drag(page, await listPos(page, 'air'), await chipPos(page, 'air'));
     s = await state(page);
     ok(s.board.includes('wind') && !s.board.includes('air'), 'dragging from the list onto a chip mixes: ' + JSON.stringify(s.board));
@@ -169,7 +177,7 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
   }
 
   // ------------------------------------------------------------ ranks, wishes, empty hints (prepared save)
-  {
+  if (want('ranks, wishes and the hint shop')) {
     console.log('ranks, wishes and the hint shop');
     const page = await open(browser, [1280, 720], { save: { v: 1, log: ['water', 'fire', 'earth', 'air', 'steam', 'mud', 'lava', 'wind', 'heat'], hints: 0, hintAt: 0, tut: 4, board: [] } });
     let s = await state(page);
@@ -238,8 +246,204 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     await page.context().close();
   }
 
+  // ------------------------------------------------------------ hammering on one thing never piles up copies
+  if (want('hammering on one thing')) {
+    console.log('hammering on one thing');
+    const SAVE = { v: 1, log: ['water', 'fire', 'earth', 'air', 'steam', 'mud', 'lava', 'wind'], hints: 3, tut: 4, board: [] };
+    const fresh = () => open(browser, [1280, 720], { save: SAVE });
+    const twice = (keys) => keys.filter((k, i) => keys.indexOf(k) !== i);
+    const hammer = async (page, pos, n, gap) => { for (let i = 0; i < n; i++) { await page.mouse.click(pos[0], pos[1]); await page.waitForTimeout(gap); } await page.waitForTimeout(900); };
+
+    // the same thing in the list, at three speeds
+    for (const gap of [40, 120, 320]) {
+      const page = await fresh();
+      await hammer(page, await listPos(page, 'water'), 16, gap);
+      const s = await state(page);
+      ok(s.board.length <= 2 && !twice(s.board).length, `16 clicks on Water in the list, ${gap} ms apart, leave no pile: ` + JSON.stringify(s.board));
+      ok(s.board.every((k) => k === 'water' || k === 'puddle'), 'the list held still, so every click hit Water: ' + JSON.stringify(s.board));
+      ok(s.found === 9, 'Water mixed with itself once and gave Puddle: found ' + s.found);
+      ok(await page.evaluate(() => document.querySelector('#list .chip').dataset.key === 'puddle'), 'after the clicks the new thing is put first in the list');
+      ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+      await page.context().close();
+    }
+
+    let page = await fresh();
+    // a double click in the list is one thing, not two and not a mix
+    await page.mouse.dblclick(...(await listPos(page, 'water'))); await page.waitForTimeout(600);
+    let s = await state(page);
+    ok(s.board.join() === 'water' && s.sel === 'water' && s.found === 8, 'a double click on a thing in the list puts one on the board: ' + JSON.stringify(s.board));
+    // a thing that already lies on the board is chosen, not added again
+    await page.mouse.click(...(await emptySpot(page))); await page.waitForTimeout(200);
+    ok((await state(page)).sel === null, 'a click on the empty board lets go of the chip');
+    await page.mouse.click(...(await listPos(page, 'water'))); await page.waitForTimeout(450);
+    s = await state(page);
+    ok(s.board.join() === 'water' && s.sel === 'water', 'tapping a thing that already lies on the board chooses that chip: ' + JSON.stringify(s.board));
+    // a second, unhurried tap on the same thing mixes it with itself
+    await page.mouse.click(...(await listPos(page, 'water'))); await page.waitForTimeout(700);
+    s = await state(page);
+    ok(s.board.join() === 'puddle' && s.found === 9, 'a second tap on the same thing mixes it with itself: ' + JSON.stringify(s.board));
+    const toasts = () => page.evaluate(() => Array.from(document.querySelectorAll('#toasts .toast')).map((t) => t.textContent));
+    let tt = await toasts();
+    ok(tt.some((t) => /New discovery/i.test(t)) && !tt.some((t) => /A new way to make/.test(t)), 'a new thing gets one message, not also "a new way to make": ' + JSON.stringify(tt));
+    // the same mix again: the old result and the new one melt together
+    await page.mouse.click(...(await listPos(page, 'water'))); await page.waitForTimeout(450);
+    await page.mouse.click(...(await listPos(page, 'water'))); await page.waitForTimeout(800);
+    s = await state(page);
+    ok(s.board.join() === 'puddle', 'making the same thing again leaves one of it on the board: ' + JSON.stringify(s.board));
+    // a chosen chip and a thing that lies on the board: that chip goes over, nothing is added
+    await page.mouse.click(...(await listPos(page, 'fire'))); await page.waitForTimeout(450);
+    await page.mouse.click(...(await emptySpot(page))); await page.waitForTimeout(150);
+    await page.mouse.click(...(await listPos(page, 'earth'))); await page.waitForTimeout(450);
+    s = await state(page);
+    ok(s.board.slice().sort().join() === 'earth,fire,puddle' && s.sel === 'earth', 'three different things lie on the board: ' + JSON.stringify(s.board));
+    await page.mouse.click(...(await listPos(page, 'fire'))); await page.waitForTimeout(700);
+    s = await state(page);
+    ok(s.board.slice().sort().join() === 'lava,puddle', 'the Fire that lay on the board went to the chosen Earth: ' + JSON.stringify(s.board));
+    tt = await toasts();
+    ok(tt.some((t) => /A new way to make.*Lava/.test(t)), 'a known thing made in a new way says so: ' + JSON.stringify(tt));
+    ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+    await page.context().close();
+
+    // two different things in quick succession mix, even though the first is still on its way
+    page = await fresh();
+    const pw = await listPos(page, 'water'), pf = await listPos(page, 'fire');
+    await page.mouse.click(pw[0], pw[1]); await page.waitForTimeout(70); await page.mouse.click(pf[0], pf[1]); await page.waitForTimeout(800);
+    s = await state(page);
+    ok(s.board.join() === 'steam', 'Water then Fire 70 ms apart gives Steam: ' + JSON.stringify(s.board));
+    // ... and hammering on the two in turn leaves no pile
+    for (let i = 0; i < 16; i++) { const p = i % 2 ? pf : pw; await page.mouse.click(p[0], p[1]); await page.waitForTimeout(110); }
+    await page.waitForTimeout(900);
+    s = await state(page);
+    ok(s.board.length <= 2 && !twice(s.board).length, 'clicking Water and Fire in turn 16 times leaves no pile: ' + JSON.stringify(s.board));
+    await page.context().close();
+
+    // a chip on the board
+    page = await fresh();
+    await page.mouse.click(...(await listPos(page, 'water'))); await page.waitForTimeout(500);
+    await hammer(page, await chipPos(page, 'water'), 16, 110);
+    s = await state(page);
+    ok(s.board.join() === 'water', '16 clicks on a chip on the board make no copies: ' + JSON.stringify(s.board));
+    // holding Enter in the search box
+    await page.keyboard.type('wa'); await page.waitForTimeout(200);
+    for (let i = 0; i < 20; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(33); }
+    await page.keyboard.up('Enter'); await page.waitForTimeout(700);
+    s = await state(page);
+    ok(s.board.length <= 2 && !twice(s.board).length, 'holding Enter in the search box leaves no pile: ' + JSON.stringify(s.board));
+    await page.keyboard.press('Escape'); await page.mouse.click(...(await emptySpot(page)));
+    // carrying a thing from the list is a choice, so that still gives a second one
+    const [bl, bt, bw, bh] = await boardBox(page);
+    await page.evaluate(() => MA.Board.clear()); await page.waitForTimeout(300);
+    await drag(page, await listPos(page, 'earth'), [bl + bw * 0.25, bt + bh * 0.3]);
+    await drag(page, await listPos(page, 'earth'), [bl + bw * 0.6, bt + bh * 0.6]);
+    s = await state(page);
+    ok(s.board.join() === 'earth,earth', 'dragging the same thing from the list twice gives two: ' + JSON.stringify(s.board));
+    // ... and a tap on it in the list then uses one of them
+    await page.mouse.click(...(await listPos(page, 'earth'))); await page.waitForTimeout(450);
+    await page.mouse.click(...(await listPos(page, 'earth'))); await page.waitForTimeout(800);
+    s = await state(page);
+    ok(s.board.length === 1 && s.board[0] !== 'earth', 'two taps on it in the list mix the two that lie there: ' + JSON.stringify(s.board));
+    ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+    await page.context().close();
+
+    // with a finger
+    page = await open(browser, [390, 844], { touch: true, save: SAVE });
+    const cdp = await page.context().newCDPSession(page);
+    const lp = await listPos(page, 'water');
+    for (let i = 0; i < 14; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lp[0], y: lp[1], id: 1 }] }); await page.waitForTimeout(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(70); }
+    await page.waitForTimeout(900);
+    s = await state(page);
+    ok(s.board.length <= 2 && !twice(s.board).length && s.board.every((k) => k === 'water' || k === 'puddle'), '14 quick finger taps on Water in the list leave no pile: ' + JSON.stringify(s.board));
+    await page.evaluate(() => MA.Board.deselect());              // nothing chosen, so a tap on a chip only chooses it
+    const cp = await chipPos(page, s.board[0]);
+    for (let i = 0; i < 14; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: cp[0], y: cp[1], id: 1 }] }); await page.waitForTimeout(30); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await page.waitForTimeout(70); }
+    await page.waitForTimeout(500);
+    const s2 = await state(page);
+    ok(s2.board.join() === s.board.join(), '14 quick finger taps on a chip make no copies: ' + JSON.stringify(s2.board));
+    ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+    await page.context().close();
+  }
+
+  // ------------------------------------------------------------ a mix that gives nothing leaves nothing behind
+  if (want('nothing new')) {
+    console.log('nothing new');
+    // Giant Swamp cannot grow any more: with itself, and with a Swamp, nothing comes out
+    const LOG = ['water', 'fire', 'earth', 'air', 'mud', 'swamp', 'swamp~!big', 'swamp~giant'], G = 'swamp~giant';
+    const twice = (keys) => keys.filter((k, i) => keys.indexOf(k) !== i);
+    const noteShows = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#board .note')).some((n) => /Nothing new/.test(n.textContent)));
+    let page = await open(browser, [1280, 720], { save: { v: 1, log: LOG, hints: 3, tut: 4, board: [] } });
+    ok(await page.evaluate((g) => MA.Mix.combine(g, g) === null && MA.Mix.combine(g, 'swamp') === null && !!MA.Mix.combine(g, 'mud'), G), 'Giant Swamp gives nothing with itself and with Swamp');
+    // the same thing twice from the list
+    await page.mouse.click(...(await listPos(page, G))); await page.waitForTimeout(450);
+    await page.mouse.click(...(await listPos(page, G))); await page.waitForTimeout(280);
+    ok(await noteShows(page), 'tapping Giant Swamp twice says "Nothing new"');
+    await page.waitForTimeout(800);
+    let s = await state(page);
+    ok(s.board.join() === G && s.found === 6 && s.mash === 2, 'the second Giant Swamp that came from the list is gone again, and nothing was found: ' + JSON.stringify(s.board) + ' found ' + s.found + ' mashups ' + s.mash);
+    for (let i = 0; i < 12; i++) { await page.mouse.click(...(await listPos(page, G))); await page.waitForTimeout(320); }
+    await page.waitForTimeout(900);
+    s = await state(page);
+    ok(s.board.join() === G, '12 more unhurried taps on it leave one on the board: ' + JSON.stringify(s.board));
+    for (let i = 0; i < 12; i++) { await page.mouse.click(...(await listPos(page, G))); await page.waitForTimeout(90); }
+    await page.waitForTimeout(900);
+    s = await state(page);
+    ok(s.board.join() === G, '12 quick taps on it leave one on the board: ' + JSON.stringify(s.board));
+    // another thing from the list that gives nothing with the chosen chip goes back to the list
+    await page.evaluate(() => MA.Board.deselect());
+    await page.mouse.click(...(await listPos(page, G))); await page.waitForTimeout(450);
+    ok((await state(page)).sel === G, 'Giant Swamp is chosen');
+    await page.mouse.click(...(await listPos(page, 'swamp'))); await page.waitForTimeout(280);
+    ok(await noteShows(page), 'Giant Swamp and Swamp say "Nothing new"');
+    ok((await page.evaluate(() => MA.Board.dump())).some((c) => c.key === 'swamp' && c.busy), 'the Swamp shakes beside it for a moment and cannot be taken');
+    await page.waitForTimeout(900);
+    s = await state(page);
+    ok(s.board.join() === G && s.sel === null, 'the Swamp that came from the list for this is gone again: ' + JSON.stringify(s.board));
+    ok((await page.evaluate(() => MA.Game.S().board)).length === 1, 'the saved board holds one thing');
+    ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+    await page.context().close();
+
+    // a board from before with the same thing twice: when the two meet and give nothing, they melt into one
+    page = await open(browser, [1280, 720], { save: { v: 1, log: LOG, hints: 3, tut: 4, board: [{ k: G, x: 0.3, y: 0.3 }, { k: G, x: 0.62, y: 0.6 }, { k: 'mud', x: 0.5, y: 0.82 }] } });
+    s = await state(page);
+    ok(s.board.join() === [G, G, 'mud'].join(), 'an old board with the same thing twice is put back as it was: ' + JSON.stringify(s.board));
+    let two = [await chipPos(page, G, 0), await chipPos(page, G, 1)];     // a chosen chip moves to the front, so both places are read first
+    await page.mouse.click(...two[0]); await page.waitForTimeout(200);
+    await page.mouse.click(...two[1]); await page.waitForTimeout(280);
+    ok(await noteShows(page), 'they say "Nothing new"');
+    await page.waitForTimeout(700);
+    s = await state(page);
+    ok(s.board.slice().sort().join() === ['mud', G].join(), 'two of the same thing that give nothing melt into one: ' + JSON.stringify(s.board));
+    // a thing the player carries from the list stays, also when it is dropped on its twin and nothing comes out
+    await drag(page, await listPos(page, G), await chipPos(page, G));
+    await page.waitForTimeout(900);
+    let d = await page.evaluate(() => MA.Board.dump());
+    ok(d.filter((c) => c.key === G).length === 2 && d.filter((c) => c.key === G && c.own).length === 1, 'a Giant Swamp carried from the list and dropped on its twin stays: ' + JSON.stringify(d));
+    // ... and it is still the player's own after the game is opened again
+    await page.reload(); await page.waitForFunction(() => !document.getElementById('boot')); await page.waitForTimeout(300);
+    d = await page.evaluate(() => MA.Board.dump());
+    ok(d.length === 3 && d.filter((c) => c.key === G && c.own).length === 1, 'after a reload the carried one is still there: ' + JSON.stringify(d));
+    two = [await chipPos(page, G, 0), await chipPos(page, G, 1)];
+    await page.mouse.click(...two[0]); await page.waitForTimeout(200);
+    await page.mouse.click(...two[1]); await page.waitForTimeout(280);
+    ok(await noteShows(page), 'the two say "Nothing new"');
+    await page.waitForTimeout(700);
+    s = await state(page);
+    ok(s.board.filter((k) => k === G).length === 2, 'the carried one does not melt away when the two meet: ' + JSON.stringify(s.board));
+    // making a thing again melts the loose old one into the new one, but never takes what the player carried there
+    await drag(page, await listPos(page, 'mud'), [(await boardBox(page))[0] + 120, (await boardBox(page))[1] + 90]);
+    await page.waitForTimeout(300);
+    d = await page.evaluate(() => MA.Board.dump());
+    ok(d.filter((c) => c.key === 'mud').length === 2 && d.filter((c) => c.key === 'mud' && c.own).length === 1, 'a second Mud is carried from the list: ' + JSON.stringify(d.map((c) => c.key + (c.own ? ' (own)' : ''))));
+    await page.mouse.click(...(await listPos(page, 'earth'))); await page.waitForTimeout(450);
+    await page.mouse.click(...(await listPos(page, 'water'))); await page.waitForTimeout(900);
+    d = await page.evaluate(() => MA.Board.dump());
+    ok(d.filter((c) => c.key === 'mud').length === 2 && d.filter((c) => c.key === 'mud' && c.own).length === 1 && d.length === 4, 'Earth + Water makes Mud again: the loose old Mud melts into it, the carried one stays: ' + JSON.stringify(d.map((c) => c.key + (c.own ? ' (own)' : ''))));
+    ok(page.errors.length === 0, 'no script errors: ' + page.errors.join(' | '));
+    await page.context().close();
+  }
+
   // ------------------------------------------------------------ a long list in a narrow panel
   for (const [vp, touch] of [[[800, 450], false], [[640, 360], false], [[844, 390], true], [[667, 375], true]]) {
+    if (!want('long list')) continue;
     console.log('long list ' + vp.join('x') + (touch ? ' touch' : ''));
     const page = await open(browser, vp, { touch });
     await page.evaluate(() => { MA.Game.S().log = MA.Mix.els.map((e) => e.key).slice(0, 1240); MA.Game.S().tut = 4; MA.Panel.refresh(false); MA.UI.refresh(); });
@@ -253,11 +457,12 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
 
   // ------------------------------------------------------------ phones
   for (const vp of [[390, 844], [844, 390]]) {
+    if (!want('touch')) continue;
     console.log('touch ' + vp.join('x'));
     const page = await open(browser, vp, { touch: true });
     const cdp = await page.context().newCDPSession(page);
     const touch = async (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y, id: 1 })) });
-    const tap = async (p) => { await touch('touchStart', [p]); await page.waitForTimeout(40); await touch('touchEnd', []); await page.waitForTimeout(420); };
+    const tap = async (p) => { await touch('touchStart', [p]); await page.waitForTimeout(40); await touch('touchEnd', []); await page.waitForTimeout(540); };
     const swipe = async (a, b, hold = 0, steps = 8) => { await touch('touchStart', [a]); if (hold) await page.waitForTimeout(hold); for (let i = 1; i <= steps; i++) { await touch('touchMove', [[a[0] + (b[0] - a[0]) * i / steps, a[1] + (b[1] - a[1]) * i / steps]]); await page.waitForTimeout(16); } await touch('touchEnd', []); await page.waitForTimeout(350); };
     ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && document.documentElement.scrollHeight <= innerHeight), 'page does not scroll');
     ok(await page.evaluate(() => ['#rank', '#btn-hint', '#btn-album', '#btn-settings', '#search', '#btn-sort'].every((q) => { const r = document.querySelector(q).getBoundingClientRect(); return r.width > 10 && r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight; })), 'all controls are on screen');
@@ -327,7 +532,7 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
   // ------------------------------------------------------------ sound on a touch screen
   // A browser lets sound start only after a real touch, and a finger counts once it lifts.
   // Nothing is run inside the page before the tap here, because that would count as a touch too.
-  {
+  if (want('sound after the first tap')) {
     console.log('sound after the first tap');
     const strict = await chromium.launch({ args: ['--autoplay-policy=document-user-activation-required'] });
     for (const kind of ['finger', 'mouse']) {
@@ -352,6 +557,6 @@ const emptySpot = async (page) => { const [l, t, w, h] = await boardBox(page); r
     await strict.close();
   }
 
-  console.log(fails ? fails + ' of ' + checks + ' checks FAILED' : 'all ' + checks + ' checks passed');
+  console.log((fails ? fails + ' of ' + checks + ' checks FAILED' : 'all ' + checks + ' checks passed') + (only ? ' (only the parts with "' + only + '")' : ''));
   process.exit(fails ? 1 : 0);
 })().catch((e) => { console.error('FAILED', e); process.exit(1); });

@@ -121,12 +121,12 @@
   // The board tells us what a mix gave.
   UI.onMix = function (out) {
     if (out.isNew) bigToast(out.item.mash ? 'New mashup' : out.how === 'pun' || out.how === 'found' ? 'New discovery · wordplay!' : 'New discovery', out.item, out.item.mash ? 'mashup' : '');
+    else if (out.recNew) UI.toast('📖 A new way to make ' + label(out.item));     // a thing known before, made in a new way
     // the first mashup ever: say once what it is (S.seen bit 1)
     if (out.isNew && out.item.mash && !(S().seen & 1)) {
       S().seen |= 1; G.commit();
       setTimeout(() => UI.toast([el('span.ico', { text: '🧬' }), el('span', { text: 'No recipe for that pair, so you got a mashup! Mashups mix too. Things with a gold dot still have real recipes to find.' })], 'tip'), 1300);
     }
-    else if (out.recNew) UI.toast('📖 A new way to make ' + label(out.item));
     let wishWon = false;
     for (const ev of out.events) {
       if (ev.type === 'wish') {
@@ -322,7 +322,7 @@
       step('🧬', 'No recipe? You get a <b>mashup</b>. Mashups mix too, and their parts still react.'),
       step('⭐', '<b>Wishes</b> are goals. Make one to earn hints. The daily wish gives the most.'),
       step('💡', 'A <b>hint</b> shows two things to mix for something new. A free one arrives every few minutes.'),
-      step('🗑️', 'Drag a thing back to the list to remove it. <b>Double tap</b> makes a copy. Right click or hold for details.'),
+      step('🗑️', 'Drag a thing back to the list to remove it. <b>Right click</b> or hold a thing for details.'),
     ]), buttons([['Got it', 'yellow', UI.close]])]));
   };
 
